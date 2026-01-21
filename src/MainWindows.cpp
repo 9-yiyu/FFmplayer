@@ -1,0 +1,103 @@
+//
+// Created by 30746 on 2025/11/25.
+//
+
+#include "MainWindows.h"
+#include "ElaMenuBar.h"
+#include "QVBoxLayout"
+#include "Log/Log.h"
+#include "Weight/CentralDockWeiget.h"
+mainwindows::mainwindows(QWidget *parent) : ElaWindow(parent) {
+
+    initUI();
+}
+
+mainwindows::~mainwindows() {
+    LOG_INFO("Destroying mainwindows instance");
+}
+
+void mainwindows::initUI() {
+    LOG_INFO("Initializing mainwindows");
+    this->setUserInfoCardVisible(false);
+    this->setIsCentralStackedWidgetTransparent(false);
+    LOG_INFO("mainwindows initialization completed");
+    this->setWindowButtonFlags(
+            ElaAppBarType::MinimizeButtonHint | ElaAppBarType::MaximizeButtonHint | ElaAppBarType::CloseButtonHint |
+            ElaAppBarType::ThemeChangeButtonHint);
+    this->setWindowIcon(QIcon(":/image/icon/LUXIA.jpg"));
+    this->setWindowTitle("FFMPlayer曼波版");
+    resize(1200, 740);
+    initCentralWidget();
+    initTitleBarMenu();
+    initLeftMenu();
+    myCentralDockWidget = new ElaDockWidget("设备控制", this);
+    myCentralTabWidget=new CentralTabWidget(myCentralDockWidget);
+    myCentralDockWidget->setWidget(myCentralTabWidget);
+    addDockWidget(myCentralDockWidget, Qt::RightDockWidgetArea, "设备控制");
+
+    LOG_INFO("initUISuccess");
+
+}
+
+void mainwindows::initTitleBarMenu() {
+    ElaMenuBar* menuBar = new ElaMenuBar(this);
+    QWidget* customWidget = new QWidget(this);
+    QVBoxLayout* customLayout = new QVBoxLayout(customWidget);
+    customLayout->setContentsMargins(0, 0, 0, 0);
+    customLayout->addWidget(menuBar);
+    customLayout->addStretch();
+    this->setCustomWidget(ElaAppBarType::LeftArea, customWidget);
+    this->setCustomWidgetMaximumWidth(200);
+    iconMenu = menuBar->addMenu(ElaIconType::Aperture, "菜单");
+    LOG_INFO("initTitleBarMenuSuccess");
+}
+
+void mainwindows::initLeftMenu() {
+    LOG_DEBUG("Initializing left menu system");
+}
+
+void mainwindows::initCentralWidget() {
+    centralWidget = new CentralWidget(this);
+    addPageNode("FFmpeg主界面", centralWidget, ElaIconType::House);
+    LOG_INFO("initCentralWidgetSuccess");
+}
+
+bool mainwindows::addDockWidget(ElaDockWidget* dockWidget,
+                                Qt::DockWidgetArea area,
+                                const QString& menuTitle,
+                                const QString& menuIcon) {
+    LOG_DEBUG("Adding dock widget with title: {}", menuTitle.toStdString());
+
+    if (!dockWidget) {
+        LOG_ERROR("dockWidget is null");
+        return false;
+    }
+
+    // 添加 dock widget 到主窗口
+    ElaWindow::addDockWidget(area, dockWidget);
+    dockWidgets.append(dockWidget);
+
+    // 创建菜单项（如果提供了菜单标题）
+    if (!menuTitle.isEmpty() && iconMenu) {
+        QAction* action = iconMenu->addAction(menuTitle);
+        connect(action, &QAction::triggered, this, &mainwindows::onShowCentralDockWidget);
+    }
+
+    return true;
+}
+
+void mainwindows::onShowCentralDockWidget() {
+    if(myCentralDockWidget) {
+        if (myCentralDockWidget->isVisible()) {
+            myCentralDockWidget->hide();
+            LOG_INFO("Hiding central dock widget");
+        } else {
+            myCentralDockWidget->show();
+            LOG_INFO("Showing central dock widget");
+        };
+    }else
+    {
+        LOG_ERROR("myCentralDockWidget is null");
+        return;
+    }
+}
