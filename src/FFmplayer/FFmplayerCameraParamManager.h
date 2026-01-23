@@ -5,6 +5,7 @@
 #ifndef FFMPLAYER_FFMPLAYERCAMERAPARAMMANAGER_H
 #define FFMPLAYER_FFMPLAYERCAMERAPARAMMANAGER_H
 
+//该类作为摄像头参数管理类
 
 class FFmplayerCameraParamManager {
 

@@ -5,7 +5,7 @@
 #ifndef FFMPLAYER_FFMPLAYERCAMERAERRORHANDLER_H
 #define FFMPLAYER_FFMPLAYERCAMERAERRORHANDLER_H
 
-
+//该类用于处理摄像头的错误
 class FFmplayerCameraErrorHandler {
 
 };

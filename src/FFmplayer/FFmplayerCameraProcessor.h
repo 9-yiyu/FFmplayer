@@ -5,7 +5,7 @@
 #ifndef FFMPLAYER_FFMPLAYERCAMERAPROCESSOR_H
 #define FFMPLAYER_FFMPLAYERCAMERAPROCESSOR_H
 
-
+//该类为摄像头的核心管理类
 class FFmplayerCameraProcessor {
 
 };

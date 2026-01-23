@@ -10,6 +10,7 @@
 mainwindows::mainwindows(QWidget *parent) : ElaWindow(parent) {
 
     initUI();
+    initConnections();
 }
 
 mainwindows::~mainwindows() {
@@ -103,9 +104,11 @@ void mainwindows::onShowCentralDockWidget() {
 }
 
 void mainwindows::initConnections() {
-
+    connect(myCentralTabWidget, &CentralTabWidget::startCameraRequested,
+            this, &mainwindows::onstartCameraRequested);
 }
 
 void mainwindows::onstartCameraRequested(const QString &cameraId) {
     //这里应该调用ffmpeg的接口来打开相机
+    LOG_INFO("Starting camera with ID: {}", cameraId.toStdString());
 }

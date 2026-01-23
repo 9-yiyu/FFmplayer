@@ -12,7 +12,8 @@ int main(int argc, char *argv[]) {
     ElaApplication::getInstance()->init();
     Log::init();
     LOG_INFO("FFMPlayer start");
-
+    mainwindows*  m = new mainwindows();
+    m->show();
 
     return app.exec();
 

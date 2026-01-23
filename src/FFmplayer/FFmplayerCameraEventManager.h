@@ -5,7 +5,7 @@
 #ifndef FFMPLAYER_FFMPLAYERCAMERAEVENTMANAGER_H
 #define FFMPLAYER_FFMPLAYERCAMERAEVENTMANAGER_H
 
-
+//该类走位摄像头事件管理器类
 class FFmplayerCameraEventManager {
 
 };

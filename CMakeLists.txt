@@ -81,6 +81,16 @@ add_executable(FFmplayer main.cpp
         resource.qrc
         src/FFmplayer/CameraDetectorAdapter.cpp
         src/FFmplayer/CameraDetectorAdapter.h
+        src/FFmplayer/FFmplayerCameraProcessor.cpp
+        src/FFmplayer/FFmplayerCameraProcessor.h
+        src/FFmplayer/FFmplayerCameraParamManager.cpp
+        src/FFmplayer/FFmplayerCameraParamManager.h
+        src/FFmplayer/FFmplayerCameraEventManager.cpp
+        src/FFmplayer/FFmplayerCameraEventManager.h
+        src/FFmplayer/FFmplayerCameraErrorHandler.cpp
+        src/FFmplayer/FFmplayerCameraErrorHandler.h
+        src/FFmplayer/FFmplayerManager.cpp
+        src/FFmplayer/FFmplayerManager.h
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC
