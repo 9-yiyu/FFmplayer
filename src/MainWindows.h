@@ -29,9 +29,11 @@ public:
     //添加停靠窗口
     bool addDockWidget(ElaDockWidget* dockWidget, Qt::DockWidgetArea area = Qt::RightDockWidgetArea, const QString& menuTitle=QString(),
                        const QString& menuIcon=QString());
+    //初始化信号连接
+    void initConnections();
 
     Q_SLOT void onShowCentralDockWidget();
-
+    Q_SLOT void onstartCameraRequested(const QString& cameraId);
 
 private:
     //界面中心显示区域

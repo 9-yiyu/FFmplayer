@@ -101,3 +101,11 @@ void mainwindows::onShowCentralDockWidget() {
         return;
     }
 }
+
+void mainwindows::initConnections() {
+
+}
+
+void mainwindows::onstartCameraRequested(const QString &cameraId) {
+    //这里应该调用ffmpeg的接口来打开相机
+}

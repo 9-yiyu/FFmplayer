@@ -1,0 +1,14 @@
+//
+// Created by 30746 on 2026/1/23.
+//
+
+#ifndef FFMPLAYER_FFMPLAYERCAMERAPROCESSOR_H
+#define FFMPLAYER_FFMPLAYERCAMERAPROCESSOR_H
+
+
+class FFmplayerCameraProcessor {
+
+};
+
+
+#endif //FFMPLAYER_FFMPLAYERCAMERAPROCESSOR_H

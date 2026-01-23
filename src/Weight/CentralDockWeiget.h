@@ -18,6 +18,7 @@
 #include "ElaComboBox.h"
 #include "ElaText.h"
 #include "ElaWidget.h"
+#include "../FFmplayer/CameraDetectorAdapter.h"
 class CentralTabWidget : public ElaWidget
 {
 Q_OBJECT
@@ -31,12 +32,14 @@ private slots:
     void onStartMicrophoneClicked();
     void onCurrentCameraChanged(int index);
     void onCurrentMicrophoneChanged(int index);
-
+    void onCameraDetectionCompleted();
 private:
     void initUI();
     void initConnections();
     void createDeviceControls();
-
+    void initializeComponents();
+    void initCameraDetection();
+    void populateCameraCombo();
 signals:
     void startCameraRequested(const QString& cameraId);
     void startMicrophoneRequested(const QString& microphoneId);
@@ -45,7 +48,7 @@ signals:
 
 private:
     QVBoxLayout *mainLayout;
-
+    CameraDetectorAdapter *m_cameraAdapter;
     // 设备控制组件
     ElaPushButton *startCameraBtn;
     ElaPushButton *startMicrophoneBtn;
@@ -53,5 +56,10 @@ private:
     ElaComboBox *microphoneComboBox;
     ElaText *currentCameraText;
     ElaText *currentMicrophoneText;
+    ElaText *currentFrameRateText;
+    ElaText *currentResolutionText;
+    ElaComboBox *resolutionComboBox;
+    ElaComboBox *frameRateComboBox;
+
 };
 #endif //FFMPLAYER_CENTRALDOCKWEIGET_H
