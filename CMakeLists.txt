@@ -79,6 +79,8 @@ file(GLOB_RECURSE SRC_SOURCES
 add_executable(FFmplayer main.cpp
         ${SRC_SOURCES}
         resource.qrc
+        src/FFmplayer/CameraDetectorAdapter.cpp
+        src/FFmplayer/CameraDetectorAdapter.h
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC
@@ -105,4 +107,10 @@ target_link_libraries(FFmplayer
         ffmpeg_avdevice
         ffmpeg_avfilter
         ffmpeg_postproc
+        strmiids.lib    # DirectShow GUID定义库
+        winmm.lib       # Windows多媒体库
+        ole32.lib       # COM库
+        oleaut32.lib    # COM自动化库
+        uuid.lib        # UUID库
+        setupapi.lib    # 设备安装API库
 )

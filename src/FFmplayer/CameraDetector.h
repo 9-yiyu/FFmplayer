@@ -10,6 +10,7 @@
 #include <QString>
 #include <QPair>
 #include <dshow.h>
+#include <qmap.h>
 
 extern "C" {
 #include <libswscale/swscale.h>
@@ -37,12 +38,25 @@ struct CameraFormat {
 
 class CameraDetector : public QObject
 {
-   Q_OBJECT
+Q_OBJECT
+
 public:
     explicit CameraDetector(QObject *parent = nullptr);
-   ~CameraDetector();
-    int getCameraDevices();
+    ~CameraDetector();
+
+    // 获取摄像头设备列表
+    QList<CameraDeviceInfo> getCameraDevices();
     int getCameraParameters(const char* device_name);
+
+    // 获取已检测到的设备列表
+    const QList<CameraDeviceInfo>& getDetectedDevices() const { return m_detectedDevices; }
+
+signals:
+    void cameraDetectionFinished(const QList<CameraDeviceInfo>& devices);
+
+private:
+    QList<CameraDeviceInfo> m_detectedDevices;
+    void detectCamerasUsingDirectShow();  // Windows专用的摄像头检测方法
 };
 
 #endif // FFMPLAYER_CAMERADETECTOR_H

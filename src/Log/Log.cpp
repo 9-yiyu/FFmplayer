@@ -10,6 +10,11 @@
 std::shared_ptr<spdlog::logger> Log::s_logger;
 
 void Log::init() {
+    // 设置全局UTF-8编码
+#ifdef _WIN32
+    system("chcp 65001");  // 设置控制台为UTF-8编码
+#endif
+
     // 创建控制台sink（带颜色）
     auto console_sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
     console_sink->set_level(spdlog::level::trace);
@@ -38,4 +43,7 @@ void Log::init() {
 
     // 设置为默认logger
     spdlog::set_default_logger(s_logger);
+
+    // 确保输出为UTF-8
+    spdlog::flush_on(spdlog::level::trace);
 }
