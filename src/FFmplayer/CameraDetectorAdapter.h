@@ -26,7 +26,7 @@ public:
     QList<QPair<int, int>> getSupportedResolutions(const QString& cameraId);
 
     // 获取指定摄像头支持的帧率范围
-    QList<int> getSupportedFrameRates(const QString& cameraId, const QSize& resolution);
+    QList<int> getSupportedFrameRates(const QString& cameraId);
 
     // 获取摄像头列表（适配后格式）
     QList<AdaptedCameraInfo> getAvailableCameras();
@@ -41,10 +41,14 @@ public:
     void setOnCameraParametersReceived(
             std::function<void(const QString&, int, int, double)> callback);
 
-
+    // 新增函数：获取摄像头名称列表
+    QStringList getCameraNames();
 
     // 新增函数：将摄像头名称添加到指定的QComboBox
     void populateCameraComboBox(QComboBox *comboBox);
+
+    // 新增函数：获取摄像头支持的格式列表
+    QStringList getSupportedFormats(const QString& cameraId);
 
 private:
     CameraDetector *m_detector;

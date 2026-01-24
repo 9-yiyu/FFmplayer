@@ -447,11 +447,18 @@ QList<double> CameraDetector::getSupportedFrameRates(const QString& deviceId)
 }
 
 // 获取摄像头支持的分辨率列表
+
 QList<QSize> CameraDetector::getSupportedResolutions(const QString& deviceId)
 {
     QList<QSize> resolutions;
 
-    HRESULT hr = CoInitialize(NULL);
+    // 验证输入参数
+    if (deviceId.isEmpty()) {
+        LOG_WARN("Device ID is empty in getSupportedResolutions");
+        return resolutions;
+    }
+
+    HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     if (FAILED(hr)) {
         LOG_WARN("Failed to initialize COM library in getSupportedResolutions");
         return resolutions;
@@ -467,50 +474,53 @@ QList<QSize> CameraDetector::getSupportedResolutions(const QString& deviceId)
 
     hr = CoCreateInstance(CLSID_SystemDeviceEnum, NULL, CLSCTX_INPROC_SERVER,
                           IID_ICreateDevEnum, (void**)&pDevEnum);
-    if (SUCCEEDED(hr)) {
-        hr = pDevEnum->CreateClassEnumerator(CLSID_VideoInputDeviceCategory, &pEnum, 0);
-        if (hr == S_OK) {
-            IMoniker *pMoniker = NULL;
-            ULONG cFetched;
+    if (FAILED(hr)) {
+        LOG_WARN("Failed to create device enumerator, HR: 0x{:x}", static_cast<unsigned int>(hr));
+        CoUninitialize();
+        return resolutions;
+    }
 
-            while (pEnum->Next(1, &pMoniker, &cFetched) == S_OK && !foundDevice) {
-                IPropertyBag *pPropBag = NULL;
-                hr = pMoniker->BindToStorage(0, 0, IID_IPropertyBag, (void **)&pPropBag);
+    hr = pDevEnum->CreateClassEnumerator(CLSID_VideoInputDeviceCategory, &pEnum, 0);
+    if (hr == S_OK && pEnum) {
+        IMoniker *pMoniker = NULL;
+        ULONG cFetched;
 
-                if (SUCCEEDED(hr)) {
-                    VARIANT varName;
-                    VariantInit(&varName);
+        while (pEnum->Next(1, &pMoniker, &cFetched) == S_OK && !foundDevice) {
+            IPropertyBag *pPropBag = NULL;
+            hr = pMoniker->BindToStorage(0, 0, IID_IPropertyBag, (void **)&pPropBag);
 
-                    // 检查是否为我们要找的设备
-                    hr = pPropBag->Read(L"FriendlyName", &varName, 0);
-                    QString currentDeviceName = QString::fromWCharArray(varName.bstrVal);
+            if (SUCCEEDED(hr) && pPropBag) {
+                VARIANT varName;
+                VariantInit(&varName);
 
-                    // 检查设备ID是否匹配
-                    BSTR displayName;
-                    pMoniker->GetDisplayName(NULL, NULL, &displayName);
+                hr = pPropBag->Read(L"FriendlyName", &varName, 0);
+                QString currentDeviceName = QString::fromWCharArray(varName.bstrVal);
+
+                BSTR displayName = NULL;
+                hr = pMoniker->GetDisplayName(NULL, NULL, &displayName);
+                if (SUCCEEDED(hr) && displayName) {
                     QString currentDeviceId = QString::fromWCharArray(displayName);
                     CoTaskMemFree(displayName);
 
                     if (currentDeviceId == deviceId || currentDeviceName.contains(deviceId)) {
-                        // 创建捕获过滤器并绑定设备
                         hr = pMoniker->BindToObject(0, 0, IID_IBaseFilter, (void**)&pCap);
                         if (SUCCEEDED(hr) && pCap) {
                             foundDevice = true;
                         }
                     }
+                }
 
-                    VariantClear(&varName);
-                    pPropBag->Release();
-                }
-                if (!foundDevice) {
-                    pMoniker->Release();
-                }
+                VariantClear(&varName);
+                pPropBag->Release();
             }
-            pEnum->Release();
+            if (pMoniker && !foundDevice) {
+                pMoniker->Release();
+            }
         }
-
-        if (pDevEnum) pDevEnum->Release();
+        pEnum->Release();
     }
+
+    pDevEnum->Release();
 
     if (!pCap || !foundDevice) {
         LOG_WARN("Could not find or initialize the specified camera device: {}", deviceId.toStdString());
@@ -522,79 +532,130 @@ QList<QSize> CameraDetector::getSupportedResolutions(const QString& deviceId)
     IGraphBuilder *pGraph = NULL;
     ICaptureGraphBuilder2 *pBuild = NULL;
 
+    // 创建过滤器图
     hr = CoCreateInstance(CLSID_FilterGraph, NULL, CLSCTX_INPROC_SERVER,
                           IID_IGraphBuilder, (void**)&pGraph);
-    if (SUCCEEDED(hr)) {
-        hr = pGraph->AddFilter(pCap, L"Capture Filter");
-        if (SUCCEEDED(hr)) {
-            // 获取视频流配置接口
-            hr = pBuild->FindInterface(&PIN_CATEGORY_CAPTURE, &MEDIATYPE_Video,
-                                       pCap, IID_IAMStreamConfig, (void**)&pSC);
-
-            if (SUCCEEDED(hr) && pSC) {
-                int iCount = 0, iSize = 0;
-                hr = pSC->GetNumberOfCapabilities(&iCount, &iSize);
-
-                if (iSize == sizeof(VIDEO_STREAM_CONFIG_CAPS)) {
-                    for (int i = 0; i < iCount; i++) {
-                        BYTE *pSCC = new BYTE[iSize];
-                        VIDEO_STREAM_CONFIG_CAPS *pVScc =
-                                reinterpret_cast<VIDEO_STREAM_CONFIG_CAPS*>(pSCC);
-
-                        AM_MEDIA_TYPE* pMediaType = NULL;
-                        hr = pSC->GetStreamCaps(i, &pMediaType, (BYTE*)pVScc);
-
-                        if (SUCCEEDED(hr) && pMediaType) {
-                            if (pMediaType->formattype == FORMAT_VideoInfo &&
-                                pMediaType->cbFormat >= sizeof(VIDEOINFOHEADER)) {
-
-                                VIDEOINFOHEADER *pVih =
-                                        reinterpret_cast<VIDEOINFOHEADER*>(pMediaType->pbFormat);
-
-                                // 获取视频参数
-                                BITMAPINFOHEADER *bmiHeader = &(pVih->bmiHeader);
-                                int width = bmiHeader->biWidth;
-                                int height = abs(bmiHeader->biHeight);  // 取绝对值，因为可能是负数
-
-                                // 检查是否已经添加过这个分辨率
-                                QSize resolution(width, height);
-                                bool alreadyAdded = false;
-                                for (const QSize& existingRes : resolutions) {
-                                    if (existingRes == resolution) {
-                                        alreadyAdded = true;
-                                        break;
-                                    }
-                                }
-                                if (!alreadyAdded) {
-                                    resolutions.append(resolution);
-                                }
-                            }
-                        }
-
-                        // 释放媒体类型
-                        if (pMediaType) {
-                            if (pMediaType->pbFormat) CoTaskMemFree(pMediaType->pbFormat);
-                            if (pMediaType->pUnk) pMediaType->pUnk->Release();
-                            CoTaskMemFree(pMediaType);
-                        }
-
-                        delete[] pSCC;
-                    }
-
-                    // 按面积大小排序分辨率（从大到小）
-                    std::sort(resolutions.begin(), resolutions.end(), [](const QSize& a, const QSize& b) {
-                        return a.width() * a.height() > b.width() * b.height();
-                    });
-                }
-            }
-        }
+    if (FAILED(hr) || !pGraph) {
+        LOG_WARN("Failed to create filter graph, HR: 0x{:x}", static_cast<unsigned int>(hr));
+        pCap->Release();
+        CoUninitialize();
+        return resolutions;
     }
 
-    // 清理资源
-    if (pSC) pSC->Release();
-    if (pBuild) pBuild->Release();
-    if (pGraph) pGraph->Release();
-    if (pCap) pCap->Release();
+    // 添加捕获过滤器到图中
+    hr = pGraph->AddFilter(pCap, L"Capture Filter");
+    if (FAILED(hr)) {
+        LOG_WARN("Failed to add filter to graph, HR: 0x{:x}", static_cast<unsigned int>(hr));
+        pGraph->Release();
+        pCap->Release();
+        CoUninitialize();
+        return resolutions;
+    }
+
+    // 创建捕获图构建器
+    hr = CoCreateInstance(CLSID_CaptureGraphBuilder2, NULL, CLSCTX_INPROC_SERVER,
+                          IID_ICaptureGraphBuilder2, (void**)&pBuild);
+    if (FAILED(hr) || !pBuild) {
+        LOG_WARN("Failed to create capture graph builder, HR: 0x{:x}", static_cast<unsigned int>(hr));
+        pGraph->Release();
+        pCap->Release();
+        CoUninitialize();
+        return resolutions;
+    }
+
+    // 设置过滤器图
+    hr = pBuild->SetFiltergraph(pGraph);
+    if (FAILED(hr)) {
+        LOG_WARN("Failed to set filter graph, HR: 0x{:x}", static_cast<unsigned int>(hr));
+        pBuild->Release();
+        pGraph->Release();
+        pCap->Release();
+        CoUninitialize();
+        return resolutions;
+    }
+
+    // 获取视频流配置接口
+    hr = pBuild->FindInterface(&PIN_CATEGORY_CAPTURE, &MEDIATYPE_Video,
+                               pCap, IID_IAMStreamConfig, (void**)&pSC);
+
+    if (SUCCEEDED(hr) && pSC) {
+        int iCount = 0, iSize = 0;
+        hr = pSC->GetNumberOfCapabilities(&iCount, &iSize);
+
+        if (SUCCEEDED(hr) && iSize == sizeof(VIDEO_STREAM_CONFIG_CAPS)) {
+            for (int i = 0; i < iCount; i++) {
+                BYTE *pSCC = new(std::nothrow) BYTE[iSize];  // 使用nothrow版本避免抛出异常
+                if (!pSCC) {
+                    LOG_ERROR("Failed to allocate memory for stream config caps");
+                    continue;
+                }
+
+                VIDEO_STREAM_CONFIG_CAPS *pVScc =
+                        reinterpret_cast<VIDEO_STREAM_CONFIG_CAPS*>(pSCC);
+
+                AM_MEDIA_TYPE* pMediaType = NULL;
+                hr = pSC->GetStreamCaps(i, &pMediaType, (BYTE*)pVScc);
+
+                if (SUCCEEDED(hr) && pMediaType) {
+                    if (pMediaType->formattype == FORMAT_VideoInfo &&
+                        pMediaType->cbFormat >= sizeof(VIDEOINFOHEADER)) {
+
+                        VIDEOINFOHEADER *pVih =
+                                reinterpret_cast<VIDEOINFOHEADER*>(pMediaType->pbFormat);
+
+                        // 获取视频参数
+                        BITMAPINFOHEADER *bmiHeader = &(pVih->bmiHeader);
+                        int width = bmiHeader->biWidth;
+                        int height = abs(bmiHeader->biHeight);  // 取绝对值，因为可能是负数
+
+                        // 验证分辨率参数的有效性
+                        if (width > 0 && height > 0 && width <= 8192 && height <= 8192) {
+                            QSize resolution(width, height);
+
+                            // 检查是否已经添加过这个分辨率
+                            bool alreadyAdded = false;
+                            for (const QSize& existingRes : resolutions) {
+                                if (existingRes == resolution) {
+                                    alreadyAdded = true;
+                                    break;
+                                }
+                            }
+                            if (!alreadyAdded) {
+                                resolutions.append(resolution);
+                            }
+                        }
+                    }
+                }
+
+                // 释放媒体类型
+                if (pMediaType) {
+                    if (pMediaType->pbFormat) CoTaskMemFree(pMediaType->pbFormat);
+                    if (pMediaType->pUnk) pMediaType->pUnk->Release();
+                    CoTaskMemFree(pMediaType);
+                }
+
+                delete[] pSCC;
+            }
+
+            // 按面积大小排序分辨率（从大到小）
+            std::sort(resolutions.begin(), resolutions.end(), [](const QSize& a, const QSize& b) {
+                return a.width() * a.height() > b.width() * b.height();
+            });
+        } else {
+            LOG_WARN("Failed to get capabilities or unexpected capability size: {}, HR: 0x{:x}",
+                     iSize, static_cast<unsigned int>(hr));
+        }
+
+        pSC->Release();
+    } else {
+        LOG_WARN("Failed to get IAMStreamConfig interface or no video stream config available, HR: 0x{:x}",
+                 static_cast<unsigned int>(hr));
+    }
+
+    // 按照依赖关系的反向顺序释放COM对象
+    pBuild->Release();
+    pGraph->Release();
+    pCap->Release();
 
     CoUninitialize();
 
@@ -636,18 +697,15 @@ QList<QString> CameraDetector::getSupportedFormats(const QString& deviceId)
                     VARIANT varName;
                     VariantInit(&varName);
 
-                    // 检查是否为我们要找的设备
                     hr = pPropBag->Read(L"FriendlyName", &varName, 0);
                     QString currentDeviceName = QString::fromWCharArray(varName.bstrVal);
 
-                    // 检查设备ID是否匹配
                     BSTR displayName;
                     pMoniker->GetDisplayName(NULL, NULL, &displayName);
                     QString currentDeviceId = QString::fromWCharArray(displayName);
                     CoTaskMemFree(displayName);
 
                     if (currentDeviceId == deviceId || currentDeviceName.contains(deviceId)) {
-                        // 创建捕获过滤器并绑定设备
                         hr = pMoniker->BindToObject(0, 0, IID_IBaseFilter, (void**)&pCap);
                         if (SUCCEEDED(hr) && pCap) {
                             foundDevice = true;
@@ -663,8 +721,7 @@ QList<QString> CameraDetector::getSupportedFormats(const QString& deviceId)
             }
             pEnum->Release();
         }
-
-        if (pDevEnum) pDevEnum->Release();
+        pDevEnum->Release();
     }
 
     if (!pCap || !foundDevice) {
@@ -677,129 +734,142 @@ QList<QString> CameraDetector::getSupportedFormats(const QString& deviceId)
     IGraphBuilder *pGraph = NULL;
     ICaptureGraphBuilder2 *pBuild = NULL;
 
+    // 创建过滤器图
     hr = CoCreateInstance(CLSID_FilterGraph, NULL, CLSCTX_INPROC_SERVER,
                           IID_IGraphBuilder, (void**)&pGraph);
-    if (SUCCEEDED(hr)) {
-        hr = pGraph->AddFilter(pCap, L"Capture Filter");
-        if (SUCCEEDED(hr)) {
-            // 获取视频流配置接口
-            hr = pBuild->FindInterface(&PIN_CATEGORY_CAPTURE, &MEDIATYPE_Video,
-                                       pCap, IID_IAMStreamConfig, (void**)&pSC);
-
-            if (SUCCEEDED(hr) && pSC) {
-                int iCount = 0, iSize = 0;
-                hr = pSC->GetNumberOfCapabilities(&iCount, &iSize);
-
-                if (iSize == sizeof(VIDEO_STREAM_CONFIG_CAPS)) {
-                    for (int i = 0; i < iCount; i++) {
-                        BYTE *pSCC = new BYTE[iSize];
-                        VIDEO_STREAM_CONFIG_CAPS *pVScc =
-                                reinterpret_cast<VIDEO_STREAM_CONFIG_CAPS*>(pSCC);
-
-                        AM_MEDIA_TYPE* pMediaType = NULL;
-                        hr = pSC->GetStreamCaps(i, &pMediaType, (BYTE*)pVScc);
-
-                        if (SUCCEEDED(hr) && pMediaType) {
-                            // 获取格式类型
-                            GUID formatType = pMediaType->formattype;
-
-                            QString formatStr;
-                            if (formatType == FORMAT_VideoInfo) {
-                                VIDEOINFOHEADER *pVih =
-                                        reinterpret_cast<VIDEOINFOHEADER*>(pMediaType->pbFormat);
-                                DWORD biCompression = pVih->bmiHeader.biCompression;
-
-                                switch (biCompression) {
-                                    case BI_RGB:
-                                        formatStr = "RGB";
-                                        break;
-                                    case BI_RLE8:
-                                        formatStr = "RLE8";
-                                        break;
-                                    case BI_RLE4:
-                                        formatStr = "RLE4";
-                                        break;
-                                    case BI_BITFIELDS:
-                                        formatStr = "BITFIELDS";
-                                        break;
-                                    case MAKEFOURCC('Y','U','Y','2'):
-                                        formatStr = "YUY2";
-                                        break;
-                                    case MAKEFOURCC('M','J','P','G'):
-                                        formatStr = "MJPG";
-                                        break;
-                                    case MAKEFOURCC('Y','V','1','2'):
-                                        formatStr = "YV12";
-                                        break;
-                                    case MAKEFOURCC('N','V','1','2'):
-                                        formatStr = "NV12";
-                                        break;
-                                    default:
-                                        formatStr = QString("0x%1").arg(biCompression, 8, 16, QLatin1Char('0'));
-                                        break;
-                                }
-                            } else if (formatType == FORMAT_VideoInfo2) {
-                                VIDEOINFOHEADER *pVih2 =
-                                        reinterpret_cast<VIDEOINFOHEADER*>(pMediaType->pbFormat);
-                                DWORD biCompression = pVih2->bmiHeader.biCompression;
-
-                                switch (biCompression) {
-                                    case BI_RGB:
-                                        formatStr = "RGB";
-                                        break;
-                                    case MAKEFOURCC('Y','U','Y','2'):
-                                        formatStr = "YUY2";
-                                        break;
-                                    case MAKEFOURCC('M','J','P','G'):
-                                        formatStr = "MJPG";
-                                        break;
-                                    case MAKEFOURCC('Y','V','1','2'):
-                                        formatStr = "YV12";
-                                        break;
-                                    case MAKEFOURCC('N','V','1','2'):
-                                        formatStr = "NV12";
-                                        break;
-                                    default:
-                                        formatStr = QString("0x%1").arg(biCompression, 8, 16, QLatin1Char('0'));
-                                        break;
-                                }
-                            } else {
-                                // 未知格式类型
-                                formatStr = "UNKNOWN";
-                            }
-
-                            // 检查是否已经添加过这个格式
-                            bool alreadyAdded = false;
-                            for (const QString& existingFormat : formats) {
-                                if (existingFormat == formatStr) {
-                                    alreadyAdded = true;
-                                    break;
-                                }
-                            }
-                            if (!alreadyAdded) {
-                                formats.append(formatStr);
-                            }
-                        }
-
-                        // 释放媒体类型
-                        if (pMediaType) {
-                            if (pMediaType->pbFormat) CoTaskMemFree(pMediaType->pbFormat);
-                            if (pMediaType->pUnk) pMediaType->pUnk->Release();
-                            CoTaskMemFree(pMediaType);
-                        }
-
-                        delete[] pSCC;
-                    }
-                }
-            }
-        }
+    if (FAILED(hr) || !pGraph) {
+        LOG_WARN("Failed to create filter graph");
+        pCap->Release();
+        CoUninitialize();
+        return formats;
     }
 
-    // 清理资源
-    if (pSC) pSC->Release();
-    if (pBuild) pBuild->Release();
-    if (pGraph) pGraph->Release();
-    if (pCap) pCap->Release();
+    // 添加捕获过滤器到图中
+    hr = pGraph->AddFilter(pCap, L"Capture Filter");
+    if (FAILED(hr)) {
+        LOG_WARN("Failed to add filter to graph");
+        pGraph->Release();
+        pCap->Release();
+        CoUninitialize();
+        return formats;
+    }
+
+    // 创建捕获图构建器
+    hr = CoCreateInstance(CLSID_CaptureGraphBuilder2, NULL, CLSCTX_INPROC_SERVER,
+                          IID_ICaptureGraphBuilder2, (void**)&pBuild);
+    if (FAILED(hr) || !pBuild) {
+        LOG_WARN("Failed to create capture graph builder");
+        pGraph->Release();
+        pCap->Release();
+        CoUninitialize();
+        return formats;
+    }
+
+    // 设置过滤器图
+    hr = pBuild->SetFiltergraph(pGraph);
+    if (FAILED(hr)) {
+        LOG_WARN("Failed to set filter graph");
+        pBuild->Release();
+        pGraph->Release();
+        pCap->Release();
+        CoUninitialize();
+        return formats;
+    }
+
+    // 获取视频流配置接口
+    hr = pBuild->FindInterface(&PIN_CATEGORY_CAPTURE, &MEDIATYPE_Video,
+                               pCap, IID_IAMStreamConfig, (void**)&pSC);
+
+    if (SUCCEEDED(hr) && pSC) {
+        int iCount = 0, iSize = 0;
+        hr = pSC->GetNumberOfCapabilities(&iCount, &iSize);
+
+        if (SUCCEEDED(hr) && iSize == sizeof(VIDEO_STREAM_CONFIG_CAPS)) {
+            for (int i = 0; i < iCount; i++) {
+                BYTE *pSCC = new BYTE[iSize];
+                VIDEO_STREAM_CONFIG_CAPS *pVScc =
+                        reinterpret_cast<VIDEO_STREAM_CONFIG_CAPS*>(pSCC);
+
+                AM_MEDIA_TYPE* pMediaType = NULL;
+                hr = pSC->GetStreamCaps(i, &pMediaType, (BYTE*)pVScc);
+
+                if (SUCCEEDED(hr) && pMediaType) {
+                    GUID formatType = pMediaType->formattype;
+                    QString formatStr;
+
+                    if (formatType == FORMAT_VideoInfo || formatType == FORMAT_VideoInfo2) {
+                        VIDEOINFOHEADER *pVih =
+                                reinterpret_cast<VIDEOINFOHEADER*>(pMediaType->pbFormat);
+                        DWORD biCompression = pVih->bmiHeader.biCompression;
+
+                        switch (biCompression) {
+                            case BI_RGB:
+                                formatStr = "RGB";
+                                break;
+                            case BI_RLE8:
+                                formatStr = "RLE8";
+                                break;
+                            case BI_RLE4:
+                                formatStr = "RLE4";
+                                break;
+                            case BI_BITFIELDS:
+                                formatStr = "BITFIELDS";
+                                break;
+                            case MAKEFOURCC('Y','U','Y','2'):
+                                formatStr = "YUY2";
+                                break;
+                            case MAKEFOURCC('M','J','P','G'):
+                                formatStr = "MJPG";
+                                break;
+                            case MAKEFOURCC('Y','V','1','2'):
+                                formatStr = "YV12";
+                                break;
+                            case MAKEFOURCC('N','V','1','2'):
+                                formatStr = "NV12";
+                                break;
+                            default:
+                                formatStr = QString("0x%1").arg(biCompression, 8, 16, QLatin1Char('0'));
+                                break;
+                        }
+                    } else {
+                        formatStr = "UNKNOWN";
+                    }
+
+                    // 检查是否已经添加过这个格式
+                    bool alreadyAdded = false;
+                    for (const QString& existingFormat : formats) {
+                        if (existingFormat == formatStr) {
+                            alreadyAdded = true;
+                            break;
+                        }
+                    }
+                    if (!alreadyAdded) {
+                        formats.append(formatStr);
+                    }
+                }
+
+                // 释放媒体类型
+                if (pMediaType) {
+                    if (pMediaType->pbFormat) CoTaskMemFree(pMediaType->pbFormat);
+                    if (pMediaType->pUnk) pMediaType->pUnk->Release();
+                    CoTaskMemFree(pMediaType);
+                }
+
+                delete[] pSCC;
+            }
+        } else {
+            LOG_WARN("Failed to get capabilities or unexpected capability size: {}", iSize);
+        }
+
+        pSC->Release();
+    } else {
+        LOG_WARN("Failed to get IAMStreamConfig interface or no video stream config available");
+    }
+
+    // 按照依赖关系的反向顺序释放COM对象
+    pBuild->Release();
+    pGraph->Release();
+    pCap->Release();
 
     CoUninitialize();
 

@@ -34,12 +34,14 @@ private slots:
     void onStartMicrophoneClicked();
     void onCurrentCameraChanged(int index);
     void onCurrentMicrophoneChanged(int index);
+    void onCameraSelectionChanged();
 private:
     void initUI();
     void initConnections();
     void createDeviceControls();
     void initializeComponents();
-    void populateCameraComboFromAdapter();  // 新增：从适配器获取摄像头列表并添加到组合框
+    void populateCameraComboFromAdapter();
+    void updateCameraParameters();
 signals:
     void startCameraRequested(const CameraConfig& config);
     void startMicrophoneRequested(const QString& microphoneId);
@@ -58,6 +60,7 @@ private:
     ElaText *currentResolutionText;
     ElaComboBox *resolutionComboBox;
     ElaComboBox *frameRateComboBox;
+    ElaComboBox *formatComboBox;  // 新增：格式选择组合框
 
 
 };

@@ -5,6 +5,7 @@
 #include "CentralDockWeiget.h"
 #include "QFont"
 #include "../FFmplayer/CameraDetectorAdapter.h"
+#include "../Log/Log.h"
 
 CentralTabWidget::CentralTabWidget(QWidget *parent) {
     QFont myfont;
@@ -21,6 +22,7 @@ CentralTabWidget::CentralTabWidget(QWidget *parent) {
     initializeComponents();
     initUI();
     // 从适配器获取摄像头列表并填充到组合框
+
     populateCameraComboFromAdapter();
     initConnections();
 }
@@ -38,6 +40,7 @@ void CentralTabWidget::initializeComponents() {
     startMicrophoneBtn = new ElaPushButton();
     resolutionComboBox = new ElaComboBox();
     frameRateComboBox = new ElaComboBox();
+    formatComboBox = new ElaComboBox();  // 初始化格式组合框
 
     // 设置初始值
     startCameraBtn->setText("启动摄像头");
@@ -57,6 +60,9 @@ void CentralTabWidget::initializeComponents() {
     frameRateComboBox->addItem("15 FPS", 15);
     frameRateComboBox->addItem("30 FPS", 30);
     frameRateComboBox->addItem("60 FPS", 60);
+
+    // 格式选项
+    formatComboBox->addItem("默认格式", "default_format");
 }
 
 void CentralTabWidget::initUI()
@@ -99,6 +105,16 @@ void CentralTabWidget::createDeviceControls() {
     frameRateLayout->addWidget(currentFrameRateText);
     frameRateLayout->addWidget(frameRateComboBox, 2);
     mainLayout->addLayout(frameRateLayout);
+
+    // 格式设置行
+    QHBoxLayout *formatLayout = new QHBoxLayout();
+    formatLayout->setSpacing(10);
+    ElaText *formatText = new ElaText();
+    formatText->setText("格式:");
+    formatText->setTextPixelSize(12);
+    formatLayout->addWidget(formatText);
+    formatLayout->addWidget(formatComboBox, 2);
+    mainLayout->addLayout(formatLayout);
 
     // 添加分割线
     mainLayout->addSpacing(10);
@@ -161,11 +177,14 @@ void CentralTabWidget::onStartMicrophoneClicked()
 
 void CentralTabWidget::onCurrentCameraChanged(int index)
 {
-    if (index < 0) return;
 
+    if (index < 0) return;
     QString cameraName = cameraComboBox->itemText(index);
     QString cameraId = cameraComboBox->itemData(index).toString();
+    LOG_INFO("Selected camera: Name={}, ID={}", cameraName.toStdString(), cameraId.toStdString());
     currentCameraText->setText(QString("当前摄像头: %1").arg(cameraName));
+
+   updateCameraParameters();
 }
 
 void CentralTabWidget::onCurrentMicrophoneChanged(int index)
@@ -189,4 +208,127 @@ void CentralTabWidget::populateCameraComboFromAdapter()
         // 使用适配器的新功能填充摄像头组合框
         m_cameraAdapter->populateCameraComboBox(cameraComboBox);
     }
+}
+
+void CentralTabWidget::updateCameraParameters()
+{
+    if (!m_cameraAdapter || !cameraComboBox) {
+        LOG_WARN("Camera adapter or camera combo box is null");
+        return;
+    }
+
+    // 获取当前选中的摄像头名称和ID
+    QString cameraName = cameraComboBox->currentText();  // 获取显示名称
+    QString cameraId = cameraComboBox->currentData().toString();  // 获取存储的ID
+
+    LOG_INFO("Updating parameters for camera: Name={}, ID={}",
+             cameraName.toStdString(), cameraId.toStdString());
+
+    if (cameraId.isEmpty()) {
+        LOG_WARN("Camera ID is empty, cannot update parameters");
+        return;
+    }
+
+    // 更新分辨率选项
+    if (resolutionComboBox) {
+        try {
+            resolutionComboBox->clear();
+            LOG_DEBUG("Getting supported resolutions for camera: {}", cameraId.toStdString());
+
+            auto resolutions = m_cameraAdapter->getSupportedResolutions(cameraId);
+
+            LOG_DEBUG("Found {} supported resolutions", resolutions.size());
+
+            if (resolutions.isEmpty()) {
+                LOG_WARN("No supported resolutions found, using defaults");
+                resolutionComboBox->addItem("640x480", "640x480");
+                resolutionComboBox->addItem("1280x720", "1280x720");
+                resolutionComboBox->addItem("1920x1080", "1920x1080");
+            } else {
+                for (const auto& resolution : resolutions) {
+                    QString resolutionStr = QString("%1x%2").arg(resolution.first).arg(resolution.second);
+                    LOG_DEBUG("Adding resolution: {}", resolutionStr.toStdString());
+                    resolutionComboBox->addItem(resolutionStr, resolutionStr);
+                }
+            }
+        } catch (...) {
+            LOG_ERROR("Error occurred while updating resolution options");
+            // 出错时使用默认选项
+            resolutionComboBox->clear();
+            resolutionComboBox->addItem("640x480", "640x480");
+            resolutionComboBox->addItem("1280x720", "1280x720");
+            resolutionComboBox->addItem("1920x1080", "1920x1080");
+        }
+    }
+
+    // 更新帧率选项
+    if (frameRateComboBox) {
+        try {
+            frameRateComboBox->clear();
+            LOG_DEBUG("Getting supported frame rates for camera: {}", cameraId.toStdString());
+
+            auto frameRates = m_cameraAdapter->getSupportedFrameRates(cameraId);
+
+            LOG_DEBUG("Found {} supported frame rates", frameRates.size());
+
+            if (frameRates.isEmpty()) {
+                LOG_WARN("No supported frame rates found, using defaults");
+                frameRateComboBox->addItem("15 FPS", 15);
+                frameRateComboBox->addItem("30 FPS", 30);
+                frameRateComboBox->addItem("60 FPS", 60);
+            } else {
+                for (int frameRate : frameRates) {
+                    QString frameRateStr = QString("%1 FPS").arg(frameRate);
+                    LOG_DEBUG("Adding frame rate: {}", frameRateStr.toStdString());
+                    frameRateComboBox->addItem(frameRateStr, frameRate);
+                }
+            }
+        } catch (...) {
+            LOG_ERROR("Error occurred while updating frame rate options");
+            // 出错时使用默认选项
+            frameRateComboBox->clear();
+            frameRateComboBox->addItem("15 FPS", 15);
+            frameRateComboBox->addItem("30 FPS", 30);
+            frameRateComboBox->addItem("60 FPS", 60);
+        }
+    }
+
+    // 更新格式选项
+    if (formatComboBox) {
+        try {
+            formatComboBox->clear();
+            LOG_DEBUG("Getting supported formats for camera: {}", cameraId.toStdString());
+
+            auto formats = m_cameraAdapter->getSupportedFormats(cameraId);
+
+            LOG_DEBUG("Found {} supported formats", formats.size());
+
+            if (formats.isEmpty()) {
+                LOG_WARN("No supported formats found, using defaults");
+                formatComboBox->addItem("YUV", "YUV");
+                formatComboBox->addItem("RGB", "RGB");
+                formatComboBox->addItem("MJPG", "MJPG");
+                formatComboBox->addItem("NV12", "NV12");
+            } else {
+                for (const QString& format : formats) {
+                    LOG_DEBUG("Adding format: {}", format.toStdString());
+                    formatComboBox->addItem(format, format);
+                }
+            }
+        } catch (...) {
+            LOG_ERROR("Error occurred while updating format options");
+            // 出错时使用默认选项
+            formatComboBox->clear();
+            formatComboBox->addItem("YUV", "YUV");
+            formatComboBox->addItem("RGB", "RGB");
+            formatComboBox->addItem("MJPG", "MJPG");
+            formatComboBox->addItem("NV12", "NV12");
+        }
+    }
+
+    LOG_INFO("Successfully updated camera parameters for: {}", cameraName.toStdString());
+}
+
+void CentralTabWidget::onCameraSelectionChanged() {
+
 }

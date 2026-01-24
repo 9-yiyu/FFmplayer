@@ -3,6 +3,7 @@
 //
 
 #include "CameraDetectorAdapter.h"
+#include <QComboBox>
 #include "../Log/Log.h"
 
 CameraDetectorAdapter::CameraDetectorAdapter(QObject *parent)
@@ -19,19 +20,49 @@ CameraDetectorAdapter::~CameraDetectorAdapter()
 
 QList<QPair<int, int>> CameraDetectorAdapter::getSupportedResolutions(const QString &cameraId)
 {
-    QList<QPair<int, int>> result;
-    auto resolutions = m_detector->getSupportedResolutions(cameraId);
+    LOG_DEBUG("Getting supported resolutions for camera ID: {}", cameraId.toStdString());
 
-    for (const auto& resolution : resolutions) {
-        result.append(qMakePair(resolution.width(), resolution.height()));
+    if (!m_detector) {
+        LOG_ERROR("Camera detector is null");
+        return QList<QPair<int, int>>();
     }
 
+    if (cameraId.isEmpty()) {
+        LOG_WARN("Camera ID is empty");
+        return QList<QPair<int, int>>();
+    }
+
+    QList<QPair<int, int>> result;
+
+    try {
+        auto resolutions = m_detector->getSupportedResolutions(cameraId);
+        LOG_DEBUG("Found {} resolutions for camera ID: {}", resolutions.size(), cameraId.toStdString());
+
+        for (const auto& resolution : resolutions) {
+            int width = resolution.width();
+            int height = resolution.height();
+
+            // 验证分辨率参数的有效性
+            if (width > 0 && height > 0 && width <= 8192 && height <= 8192) {
+                LOG_DEBUG("Adding resolution: {}x{}", width, height);
+                result.append(qMakePair(width, height));
+            } else {
+                LOG_WARN("Invalid resolution: {}x{}, skipping", width, height);
+            }
+        }
+    } catch (const std::exception& e) {
+        LOG_ERROR("Exception in getSupportedResolutions: {}", e.what());
+    } catch (...) {
+        LOG_ERROR("Unknown exception in getSupportedResolutions");
+    }
+
+    LOG_DEBUG("Returning {} resolutions for camera ID: {}", result.size(), cameraId.toStdString());
     return result;
 }
 
-QList<int> CameraDetectorAdapter::getSupportedFrameRates(const QString& cameraId, const QSize& resolution)
+
+QList<int> CameraDetectorAdapter::getSupportedFrameRates(const QString& cameraId)
 {
-    Q_UNUSED(resolution) // 暂时未使用分辨率参数，因为底层API只接受deviceId
 
     QList<int> result;
     auto frameRates = m_detector->getSupportedFrameRates(cameraId);
@@ -115,7 +146,18 @@ void CameraDetectorAdapter::setOnCameraParametersReceived(
     m_onParametersReceived = callback;
 }
 
-
+// 新增函数实现
+QStringList CameraDetectorAdapter::getCameraNames()
+{
+    QStringList names;
+    auto cameras = getAvailableCameras();
+    
+    for (const auto& camera : cameras) {
+        names.append(camera.name);
+    }
+    
+    return names;
+}
 
 void CameraDetectorAdapter::populateCameraComboBox(QComboBox *comboBox)
 {
@@ -138,4 +180,14 @@ void CameraDetectorAdapter::populateCameraComboBox(QComboBox *comboBox)
             comboBox->addItem(camera.name, camera.id);
         }
     }
+}
+
+
+QStringList CameraDetectorAdapter::getSupportedFormats(const QString &cameraId)
+{
+    QStringList formats;
+    // 使用底层detector获取格式信息
+    formats = m_detector->getSupportedFormats(cameraId);
+    
+    return formats;
 }
