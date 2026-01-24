@@ -18,6 +18,32 @@ CameraDetectorAdapter::~CameraDetectorAdapter()
     }
 }
 
+QList<QPair<int, int>> CameraDetectorAdapter::getSupportedResolutions(const QString &cameraId)
+{
+    QList<QPair<int, int>> result;
+    auto resolutions = m_detector->getSupportedResolutions(cameraId);
+
+    for (const auto& resolution : resolutions) {
+        result.append(qMakePair(resolution.width(), resolution.height()));
+    }
+
+    return result;
+}
+
+QList<int> CameraDetectorAdapter::getSupportedFrameRates(const QString& cameraId, const QSize& resolution)
+{
+    Q_UNUSED(resolution) // 暂时未使用分辨率参数，因为底层API只接受deviceId
+
+    QList<int> result;
+    auto frameRates = m_detector->getSupportedFrameRates(cameraId);
+
+    for (double rate : frameRates) {
+        result.append(static_cast<int>(rate));
+    }
+
+    return result;
+}
+
 QList<AdaptedCameraInfo> CameraDetectorAdapter::getAvailableCameras()
 {
     QList<AdaptedCameraInfo> adaptedList;
@@ -28,10 +54,16 @@ QList<AdaptedCameraInfo> CameraDetectorAdapter::getAvailableCameras()
         adaptedInfo.id = originalInfo.deviceId;
         adaptedInfo.name = originalInfo.deviceName;
         adaptedInfo.description = originalInfo.deviceDescription;
-        adaptedInfo.maxFrameRate = 0.0; // 初始值，后续可通过参数获取更新
 
-        // 获取该摄像头的分辨率信息
-        m_detector->getCameraParameters(originalInfo.deviceName.toLocal8Bit().data());
+        // 获取该摄像头的最大帧率
+        auto frameRates = m_detector->getSupportedFrameRates(originalInfo.deviceId);
+        if (!frameRates.isEmpty()) {
+            double maxRate = *std::max_element(frameRates.begin(), frameRates.end());
+            adaptedInfo.maxFrameRate = maxRate;
+        } else {
+            adaptedInfo.maxFrameRate = 0.0;
+        }
+
         adaptedList.append(adaptedInfo);
     }
 
@@ -50,8 +82,15 @@ AdaptedCameraInfo CameraDetectorAdapter::getCameraInfo(const QString& cameraName
             result.name = camera.deviceName;
             result.description = camera.deviceDescription;
 
-            // 获取摄像头参数
-            m_detector->getCameraParameters(camera.deviceName.toLocal8Bit().data());
+            // 获取该摄像头的最大帧率
+            auto frameRates = m_detector->getSupportedFrameRates(camera.deviceId);
+            if (!frameRates.isEmpty()) {
+                double maxRate = *std::max_element(frameRates.begin(), frameRates.end());
+                result.maxFrameRate = maxRate;
+            } else {
+                result.maxFrameRate = 0.0;
+            }
+
             break;
         }
     }
@@ -76,3 +115,5 @@ void CameraDetectorAdapter::setOnCameraParametersReceived(
 {
     m_onParametersReceived = callback;
 }
+
+

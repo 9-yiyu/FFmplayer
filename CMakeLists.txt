@@ -35,6 +35,7 @@ set(ELAWIDGETTOOLS_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/trd/ElaWidgetTools/in
 set(ELAWIDGETTOOLS_LIB_DIR ${CMAKE_CURRENT_SOURCE_DIR}/trd/ElaWidgetTools/lib)
 add_library(ElaWidgetTools STATIC IMPORTED
         src/FFmplayer/Camera.cpp
+        src/Base/BaseStructures.h
 )
 set_target_properties(ElaWidgetTools PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES ${ELAWIDGETTOOLS_INCLUDE_DIR}

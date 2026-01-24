@@ -259,3 +259,549 @@ int CameraDetector::getCameraParameters(const char* device_name) {
 
     return 0;
 }
+QList<double> CameraDetector::getSupportedFrameRates(const QString& deviceId)
+{
+    QList<double> frameRates;
+
+    HRESULT hr = CoInitialize(NULL);
+    if (FAILED(hr)) {
+        LOG_WARN("Failed to initialize COM library in getSupportedFrameRates");
+        return frameRates;
+    }
+
+    IBaseFilter *pCap = NULL;
+    IAMStreamConfig *pSC = NULL;
+    bool foundDevice = false;
+
+    // 枚举设备找到指定的摄像头
+    ICreateDevEnum *pDevEnum = NULL;
+    IEnumMoniker *pEnum = NULL;
+
+    hr = CoCreateInstance(CLSID_SystemDeviceEnum, NULL, CLSCTX_INPROC_SERVER,
+                          IID_ICreateDevEnum, (void**)&pDevEnum);
+    if (SUCCEEDED(hr)) {
+        hr = pDevEnum->CreateClassEnumerator(CLSID_VideoInputDeviceCategory, &pEnum, 0);
+        if (hr == S_OK) {
+            IMoniker *pMoniker = NULL;
+            ULONG cFetched;
+
+            while (pEnum->Next(1, &pMoniker, &cFetched) == S_OK && !foundDevice) {
+                IPropertyBag *pPropBag = NULL;
+                hr = pMoniker->BindToStorage(0, 0, IID_IPropertyBag, (void **)&pPropBag);
+
+                if (SUCCEEDED(hr)) {
+                    VARIANT varName;
+                    VariantInit(&varName);
+
+                    hr = pPropBag->Read(L"FriendlyName", &varName, 0);
+                    QString currentDeviceName = QString::fromWCharArray(varName.bstrVal);
+
+                    BSTR displayName;
+                    pMoniker->GetDisplayName(NULL, NULL, &displayName);
+                    QString currentDeviceId = QString::fromWCharArray(displayName);
+                    CoTaskMemFree(displayName);
+
+                    if (currentDeviceId == deviceId || currentDeviceName.contains(deviceId)) {
+                        hr = pMoniker->BindToObject(0, 0, IID_IBaseFilter, (void**)&pCap);
+                        if (SUCCEEDED(hr) && pCap) {
+                            foundDevice = true;
+                        }
+                    }
+
+                    VariantClear(&varName);
+                    pPropBag->Release();
+                }
+                if (!foundDevice) {
+                    pMoniker->Release();
+                }
+            }
+            pEnum->Release();
+        }
+        pDevEnum->Release();
+    }
+
+    if (!pCap || !foundDevice) {
+        LOG_WARN("Could not find or initialize the specified camera device: {}", deviceId.toStdString());
+        CoUninitialize();
+        return frameRates;
+    }
+
+    // 获取捕捉图配置接口
+    IGraphBuilder *pGraph = NULL;
+    ICaptureGraphBuilder2 *pBuild = NULL;
+
+    // 创建过滤器图
+    hr = CoCreateInstance(CLSID_FilterGraph, NULL, CLSCTX_INPROC_SERVER,
+                          IID_IGraphBuilder, (void**)&pGraph);
+    if (FAILED(hr) || !pGraph) {
+        LOG_WARN("Failed to create filter graph");
+        pCap->Release();
+        CoUninitialize();
+        return frameRates;
+    }
+
+    // 创建捕获图构建器
+    hr = CoCreateInstance(CLSID_CaptureGraphBuilder2, NULL, CLSCTX_INPROC_SERVER,
+                          IID_ICaptureGraphBuilder2, (void**)&pBuild);
+    if (FAILED(hr) || !pBuild) {
+        LOG_WARN("Failed to create capture graph builder");
+        pGraph->Release();
+        pCap->Release();
+        CoUninitialize();
+        return frameRates;
+    }
+
+    // 设置过滤器图
+    hr = pBuild->SetFiltergraph(pGraph);
+    if (FAILED(hr)) {
+        LOG_WARN("Failed to set filter graph, HR: 0x{:x}", static_cast<unsigned int>(hr));
+        pBuild->Release();
+        pGraph->Release();
+        pCap->Release();
+        CoUninitialize();
+        return frameRates;
+    }
+
+    // 添加捕获过滤器到图中
+    hr = pGraph->AddFilter(pCap, L"Capture Filter");
+    if (FAILED(hr)) {
+        LOG_WARN("Failed to add filter to graph, HR: 0x{:x}", static_cast<unsigned int>(hr));
+        pBuild->Release();
+        pGraph->Release();
+        pCap->Release();
+        CoUninitialize();
+        return frameRates;
+    }
+
+    // 获取视频流配置接口
+    hr = pBuild->FindInterface(&PIN_CATEGORY_CAPTURE, &MEDIATYPE_Video,
+                               pCap, IID_IAMStreamConfig, (void**)&pSC);
+
+    if (SUCCEEDED(hr) && pSC) {
+        int iCount = 0, iSize = 0;
+        hr = pSC->GetNumberOfCapabilities(&iCount, &iSize);
+
+        if (SUCCEEDED(hr) && iSize == sizeof(VIDEO_STREAM_CONFIG_CAPS)) {
+            for (int i = 0; i < iCount; i++) {
+                BYTE *pSCC = new BYTE[iSize];
+                VIDEO_STREAM_CONFIG_CAPS *pVScc =
+                        reinterpret_cast<VIDEO_STREAM_CONFIG_CAPS*>(pSCC);
+
+                AM_MEDIA_TYPE* pMediaType = NULL;
+                hr = pSC->GetStreamCaps(i, &pMediaType, (BYTE*)pVScc);
+
+                if (SUCCEEDED(hr) && pMediaType) {
+                    if (pMediaType->formattype == FORMAT_VideoInfo &&
+                        pMediaType->cbFormat >= sizeof(VIDEOINFOHEADER)) {
+
+                        VIDEOINFOHEADER *pVih =
+                                reinterpret_cast<VIDEOINFOHEADER*>(pMediaType->pbFormat);
+
+                        double frameRate = 0.0;
+                        if (pVih->AvgTimePerFrame != 0) {
+                            frameRate = 10000000.0 / pVih->AvgTimePerFrame;
+
+                            // 检查是否已经添加过这个帧率
+                            bool alreadyAdded = false;
+                            for (double existingRate : frameRates) {
+                                if (qAbs(existingRate - frameRate) < 0.1) {
+                                    alreadyAdded = true;
+                                    break;
+                                }
+                            }
+                            if (!alreadyAdded) {
+                                frameRates.append(frameRate);
+                            }
+                        }
+                    }
+                }
+
+                // 释放媒体类型
+                if (pMediaType) {
+                    if (pMediaType->pbFormat) CoTaskMemFree(pMediaType->pbFormat);
+                    if (pMediaType->pUnk) pMediaType->pUnk->Release();
+                    CoTaskMemFree(pMediaType);
+                }
+
+                delete[] pSCC;
+            }
+
+            std::sort(frameRates.begin(), frameRates.end(), std::greater<double>());
+        } else {
+            LOG_WARN("Failed to get capabilities or unexpected capability size: {}", iSize);
+        }
+
+        pSC->Release();
+    } else {
+        LOG_WARN("Failed to get IAMStreamConfig interface or no video stream config available, HR: 0x{:x}", static_cast<unsigned int>(hr));
+    }
+
+    // 按照依赖关系的反向顺序释放COM对象
+    pBuild->Release();
+    pGraph->Release();
+    pCap->Release();
+
+    CoUninitialize();
+
+    return frameRates;
+}
+
+// 获取摄像头支持的分辨率列表
+QList<QSize> CameraDetector::getSupportedResolutions(const QString& deviceId)
+{
+    QList<QSize> resolutions;
+
+    HRESULT hr = CoInitialize(NULL);
+    if (FAILED(hr)) {
+        LOG_WARN("Failed to initialize COM library in getSupportedResolutions");
+        return resolutions;
+    }
+
+    IBaseFilter *pCap = NULL;
+    IAMStreamConfig *pSC = NULL;
+    bool foundDevice = false;
+
+    // 枚举设备找到指定的摄像头
+    ICreateDevEnum *pDevEnum = NULL;
+    IEnumMoniker *pEnum = NULL;
+
+    hr = CoCreateInstance(CLSID_SystemDeviceEnum, NULL, CLSCTX_INPROC_SERVER,
+                          IID_ICreateDevEnum, (void**)&pDevEnum);
+    if (SUCCEEDED(hr)) {
+        hr = pDevEnum->CreateClassEnumerator(CLSID_VideoInputDeviceCategory, &pEnum, 0);
+        if (hr == S_OK) {
+            IMoniker *pMoniker = NULL;
+            ULONG cFetched;
+
+            while (pEnum->Next(1, &pMoniker, &cFetched) == S_OK && !foundDevice) {
+                IPropertyBag *pPropBag = NULL;
+                hr = pMoniker->BindToStorage(0, 0, IID_IPropertyBag, (void **)&pPropBag);
+
+                if (SUCCEEDED(hr)) {
+                    VARIANT varName;
+                    VariantInit(&varName);
+
+                    // 检查是否为我们要找的设备
+                    hr = pPropBag->Read(L"FriendlyName", &varName, 0);
+                    QString currentDeviceName = QString::fromWCharArray(varName.bstrVal);
+
+                    // 检查设备ID是否匹配
+                    BSTR displayName;
+                    pMoniker->GetDisplayName(NULL, NULL, &displayName);
+                    QString currentDeviceId = QString::fromWCharArray(displayName);
+                    CoTaskMemFree(displayName);
+
+                    if (currentDeviceId == deviceId || currentDeviceName.contains(deviceId)) {
+                        // 创建捕获过滤器并绑定设备
+                        hr = pMoniker->BindToObject(0, 0, IID_IBaseFilter, (void**)&pCap);
+                        if (SUCCEEDED(hr) && pCap) {
+                            foundDevice = true;
+                        }
+                    }
+
+                    VariantClear(&varName);
+                    pPropBag->Release();
+                }
+                if (!foundDevice) {
+                    pMoniker->Release();
+                }
+            }
+            pEnum->Release();
+        }
+
+        if (pDevEnum) pDevEnum->Release();
+    }
+
+    if (!pCap || !foundDevice) {
+        LOG_WARN("Could not find or initialize the specified camera device: {}", deviceId.toStdString());
+        CoUninitialize();
+        return resolutions;
+    }
+
+    // 获取捕捉图配置接口
+    IGraphBuilder *pGraph = NULL;
+    ICaptureGraphBuilder2 *pBuild = NULL;
+
+    hr = CoCreateInstance(CLSID_FilterGraph, NULL, CLSCTX_INPROC_SERVER,
+                          IID_IGraphBuilder, (void**)&pGraph);
+    if (SUCCEEDED(hr)) {
+        hr = pGraph->AddFilter(pCap, L"Capture Filter");
+        if (SUCCEEDED(hr)) {
+            // 获取视频流配置接口
+            hr = pBuild->FindInterface(&PIN_CATEGORY_CAPTURE, &MEDIATYPE_Video,
+                                       pCap, IID_IAMStreamConfig, (void**)&pSC);
+
+            if (SUCCEEDED(hr) && pSC) {
+                int iCount = 0, iSize = 0;
+                hr = pSC->GetNumberOfCapabilities(&iCount, &iSize);
+
+                if (iSize == sizeof(VIDEO_STREAM_CONFIG_CAPS)) {
+                    for (int i = 0; i < iCount; i++) {
+                        BYTE *pSCC = new BYTE[iSize];
+                        VIDEO_STREAM_CONFIG_CAPS *pVScc =
+                                reinterpret_cast<VIDEO_STREAM_CONFIG_CAPS*>(pSCC);
+
+                        AM_MEDIA_TYPE* pMediaType = NULL;
+                        hr = pSC->GetStreamCaps(i, &pMediaType, (BYTE*)pVScc);
+
+                        if (SUCCEEDED(hr) && pMediaType) {
+                            if (pMediaType->formattype == FORMAT_VideoInfo &&
+                                pMediaType->cbFormat >= sizeof(VIDEOINFOHEADER)) {
+
+                                VIDEOINFOHEADER *pVih =
+                                        reinterpret_cast<VIDEOINFOHEADER*>(pMediaType->pbFormat);
+
+                                // 获取视频参数
+                                BITMAPINFOHEADER *bmiHeader = &(pVih->bmiHeader);
+                                int width = bmiHeader->biWidth;
+                                int height = abs(bmiHeader->biHeight);  // 取绝对值，因为可能是负数
+
+                                // 检查是否已经添加过这个分辨率
+                                QSize resolution(width, height);
+                                bool alreadyAdded = false;
+                                for (const QSize& existingRes : resolutions) {
+                                    if (existingRes == resolution) {
+                                        alreadyAdded = true;
+                                        break;
+                                    }
+                                }
+                                if (!alreadyAdded) {
+                                    resolutions.append(resolution);
+                                }
+                            }
+                        }
+
+                        // 释放媒体类型
+                        if (pMediaType) {
+                            if (pMediaType->pbFormat) CoTaskMemFree(pMediaType->pbFormat);
+                            if (pMediaType->pUnk) pMediaType->pUnk->Release();
+                            CoTaskMemFree(pMediaType);
+                        }
+
+                        delete[] pSCC;
+                    }
+
+                    // 按面积大小排序分辨率（从大到小）
+                    std::sort(resolutions.begin(), resolutions.end(), [](const QSize& a, const QSize& b) {
+                        return a.width() * a.height() > b.width() * b.height();
+                    });
+                }
+            }
+        }
+    }
+
+    // 清理资源
+    if (pSC) pSC->Release();
+    if (pBuild) pBuild->Release();
+    if (pGraph) pGraph->Release();
+    if (pCap) pCap->Release();
+
+    CoUninitialize();
+
+    return resolutions;
+}
+
+// 获取摄像头支持的像素格式列表
+QList<QString> CameraDetector::getSupportedFormats(const QString& deviceId)
+{
+    QList<QString> formats;
+
+    HRESULT hr = CoInitialize(NULL);
+    if (FAILED(hr)) {
+        LOG_WARN("Failed to initialize COM library in getSupportedFormats");
+        return formats;
+    }
+
+    IBaseFilter *pCap = NULL;
+    IAMStreamConfig *pSC = NULL;
+    bool foundDevice = false;
+
+    // 枚举设备找到指定的摄像头
+    ICreateDevEnum *pDevEnum = NULL;
+    IEnumMoniker *pEnum = NULL;
+
+    hr = CoCreateInstance(CLSID_SystemDeviceEnum, NULL, CLSCTX_INPROC_SERVER,
+                          IID_ICreateDevEnum, (void**)&pDevEnum);
+    if (SUCCEEDED(hr)) {
+        hr = pDevEnum->CreateClassEnumerator(CLSID_VideoInputDeviceCategory, &pEnum, 0);
+        if (hr == S_OK) {
+            IMoniker *pMoniker = NULL;
+            ULONG cFetched;
+
+            while (pEnum->Next(1, &pMoniker, &cFetched) == S_OK && !foundDevice) {
+                IPropertyBag *pPropBag = NULL;
+                hr = pMoniker->BindToStorage(0, 0, IID_IPropertyBag, (void **)&pPropBag);
+
+                if (SUCCEEDED(hr)) {
+                    VARIANT varName;
+                    VariantInit(&varName);
+
+                    // 检查是否为我们要找的设备
+                    hr = pPropBag->Read(L"FriendlyName", &varName, 0);
+                    QString currentDeviceName = QString::fromWCharArray(varName.bstrVal);
+
+                    // 检查设备ID是否匹配
+                    BSTR displayName;
+                    pMoniker->GetDisplayName(NULL, NULL, &displayName);
+                    QString currentDeviceId = QString::fromWCharArray(displayName);
+                    CoTaskMemFree(displayName);
+
+                    if (currentDeviceId == deviceId || currentDeviceName.contains(deviceId)) {
+                        // 创建捕获过滤器并绑定设备
+                        hr = pMoniker->BindToObject(0, 0, IID_IBaseFilter, (void**)&pCap);
+                        if (SUCCEEDED(hr) && pCap) {
+                            foundDevice = true;
+                        }
+                    }
+
+                    VariantClear(&varName);
+                    pPropBag->Release();
+                }
+                if (!foundDevice) {
+                    pMoniker->Release();
+                }
+            }
+            pEnum->Release();
+        }
+
+        if (pDevEnum) pDevEnum->Release();
+    }
+
+    if (!pCap || !foundDevice) {
+        LOG_WARN("Could not find or initialize the specified camera device: {}", deviceId.toStdString());
+        CoUninitialize();
+        return formats;
+    }
+
+    // 获取捕捉图配置接口
+    IGraphBuilder *pGraph = NULL;
+    ICaptureGraphBuilder2 *pBuild = NULL;
+
+    hr = CoCreateInstance(CLSID_FilterGraph, NULL, CLSCTX_INPROC_SERVER,
+                          IID_IGraphBuilder, (void**)&pGraph);
+    if (SUCCEEDED(hr)) {
+        hr = pGraph->AddFilter(pCap, L"Capture Filter");
+        if (SUCCEEDED(hr)) {
+            // 获取视频流配置接口
+            hr = pBuild->FindInterface(&PIN_CATEGORY_CAPTURE, &MEDIATYPE_Video,
+                                       pCap, IID_IAMStreamConfig, (void**)&pSC);
+
+            if (SUCCEEDED(hr) && pSC) {
+                int iCount = 0, iSize = 0;
+                hr = pSC->GetNumberOfCapabilities(&iCount, &iSize);
+
+                if (iSize == sizeof(VIDEO_STREAM_CONFIG_CAPS)) {
+                    for (int i = 0; i < iCount; i++) {
+                        BYTE *pSCC = new BYTE[iSize];
+                        VIDEO_STREAM_CONFIG_CAPS *pVScc =
+                                reinterpret_cast<VIDEO_STREAM_CONFIG_CAPS*>(pSCC);
+
+                        AM_MEDIA_TYPE* pMediaType = NULL;
+                        hr = pSC->GetStreamCaps(i, &pMediaType, (BYTE*)pVScc);
+
+                        if (SUCCEEDED(hr) && pMediaType) {
+                            // 获取格式类型
+                            GUID formatType = pMediaType->formattype;
+
+                            QString formatStr;
+                            if (formatType == FORMAT_VideoInfo) {
+                                VIDEOINFOHEADER *pVih =
+                                        reinterpret_cast<VIDEOINFOHEADER*>(pMediaType->pbFormat);
+                                DWORD biCompression = pVih->bmiHeader.biCompression;
+
+                                switch (biCompression) {
+                                    case BI_RGB:
+                                        formatStr = "RGB";
+                                        break;
+                                    case BI_RLE8:
+                                        formatStr = "RLE8";
+                                        break;
+                                    case BI_RLE4:
+                                        formatStr = "RLE4";
+                                        break;
+                                    case BI_BITFIELDS:
+                                        formatStr = "BITFIELDS";
+                                        break;
+                                    case MAKEFOURCC('Y','U','Y','2'):
+                                        formatStr = "YUY2";
+                                        break;
+                                    case MAKEFOURCC('M','J','P','G'):
+                                        formatStr = "MJPG";
+                                        break;
+                                    case MAKEFOURCC('Y','V','1','2'):
+                                        formatStr = "YV12";
+                                        break;
+                                    case MAKEFOURCC('N','V','1','2'):
+                                        formatStr = "NV12";
+                                        break;
+                                    default:
+                                        formatStr = QString("0x%1").arg(biCompression, 8, 16, QLatin1Char('0'));
+                                        break;
+                                }
+                            } else if (formatType == FORMAT_VideoInfo2) {
+                                VIDEOINFOHEADER *pVih2 =
+                                        reinterpret_cast<VIDEOINFOHEADER*>(pMediaType->pbFormat);
+                                DWORD biCompression = pVih2->bmiHeader.biCompression;
+
+                                switch (biCompression) {
+                                    case BI_RGB:
+                                        formatStr = "RGB";
+                                        break;
+                                    case MAKEFOURCC('Y','U','Y','2'):
+                                        formatStr = "YUY2";
+                                        break;
+                                    case MAKEFOURCC('M','J','P','G'):
+                                        formatStr = "MJPG";
+                                        break;
+                                    case MAKEFOURCC('Y','V','1','2'):
+                                        formatStr = "YV12";
+                                        break;
+                                    case MAKEFOURCC('N','V','1','2'):
+                                        formatStr = "NV12";
+                                        break;
+                                    default:
+                                        formatStr = QString("0x%1").arg(biCompression, 8, 16, QLatin1Char('0'));
+                                        break;
+                                }
+                            } else {
+                                // 未知格式类型
+                                formatStr = "UNKNOWN";
+                            }
+
+                            // 检查是否已经添加过这个格式
+                            bool alreadyAdded = false;
+                            for (const QString& existingFormat : formats) {
+                                if (existingFormat == formatStr) {
+                                    alreadyAdded = true;
+                                    break;
+                                }
+                            }
+                            if (!alreadyAdded) {
+                                formats.append(formatStr);
+                            }
+                        }
+
+                        // 释放媒体类型
+                        if (pMediaType) {
+                            if (pMediaType->pbFormat) CoTaskMemFree(pMediaType->pbFormat);
+                            if (pMediaType->pUnk) pMediaType->pUnk->Release();
+                            CoTaskMemFree(pMediaType);
+                        }
+
+                        delete[] pSCC;
+                    }
+                }
+            }
+        }
+    }
+
+    // 清理资源
+    if (pSC) pSC->Release();
+    if (pBuild) pBuild->Release();
+    if (pGraph) pGraph->Release();
+    if (pCap) pCap->Release();
+
+    CoUninitialize();
+
+    return formats;
+}

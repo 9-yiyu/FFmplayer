@@ -14,6 +14,19 @@ class FFmplayerManager:QObject {
 public:
     FFmplayerManager();
     ~FFmplayerManager();
+private:
+
+    // 创建处理器实例
+    FFmplayerCameraProcessor* processor = new FFmplayerCameraProcessor();
+
+// 创建参数管理器
+    FFmplayerCameraParamManager* paramMgr = new FFmplayerCameraParamManager();
+
+// 创建事件管理器
+    FFmplayerCameraEventManager* eventMgr = new FFmplayerCameraEventManager();
+
+// 创建错误处理器
+    FFmplayerCameraErrorHandler* errorHandler = new FFmplayerCameraErrorHandler();
 
 };
 

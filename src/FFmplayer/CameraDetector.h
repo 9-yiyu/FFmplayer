@@ -11,30 +11,12 @@
 #include <QPair>
 #include <dshow.h>
 #include <qmap.h>
-
+#include "../Base/BaseStructures.h"
 extern "C" {
 #include <libswscale/swscale.h>
 #include <libavformat/avformat.h>
 #include <libavdevice/avdevice.h>
 }
-// 摄像头设备信息结构
-struct CameraDeviceInfo {
-    QString deviceId;              // 设备ID
-    QString deviceName;            // 设备名称
-    QString deviceDescription;     // 设备描述
-};
-
-// 摄像头支持的分辨率
-struct CameraResolution {
-    int width;                     // 宽度
-    int height;                    // 高度
-};
-
-// 摄像头支持的数据格式
-struct CameraFormat {
-    QString format;                // 格式名称，如"MJPEG", "YUY2"等
-    QList<CameraResolution> supportedResolutions;  // 该格式支持的分辨率
-};
 
 class CameraDetector : public QObject
 {
@@ -47,9 +29,17 @@ public:
     // 获取摄像头设备列表
     QList<CameraDeviceInfo> getCameraDevices();
     int getCameraParameters(const char* device_name);
-
     // 获取已检测到的设备列表
     const QList<CameraDeviceInfo>& getDetectedDevices() const { return m_detectedDevices; }
+
+    // 新增函数：获取摄像头支持的帧率范围
+    QList<double> getSupportedFrameRates(const QString& deviceId);
+
+    // 新增函数：获取摄像头支持的分辨率列表
+    QList<QSize> getSupportedResolutions(const QString& deviceId);
+
+    // 新增函数：获取摄像头支持的像素格式列表
+    QList<QString> getSupportedFormats(const QString& deviceId);
 
 signals:
     void cameraDetectionFinished(const QList<CameraDeviceInfo>& devices);

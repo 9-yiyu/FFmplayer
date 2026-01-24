@@ -108,7 +108,11 @@ void mainwindows::initConnections() {
             this, &mainwindows::onstartCameraRequested);
 }
 
-void mainwindows::onstartCameraRequested(const QString &cameraId) {
+void mainwindows::onstartCameraRequested(const CameraConfig& config) {
     //这里应该调用ffmpeg的接口来打开相机
-    LOG_INFO("Starting camera with ID: {}", cameraId.toStdString());
+    LOG_INFO("Starting camera - Device ID: {}, Resolution: {}, Frame Rate: {}, Pixel Format: {}",
+             config.cameraId.toStdString(),
+             config.resolution.toStdString(),
+             config.frameRate,
+             config.pixelFormat.toStdString());
 }

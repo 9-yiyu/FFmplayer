@@ -4,7 +4,7 @@
 #include <QHBoxLayout>
 #include "CentralDockWeiget.h"
 #include "QFont"
-#include "../FFmplayer/CameraDetectorAdapter.h"
+
 CentralTabWidget::CentralTabWidget(QWidget *parent) {
     QFont myfont;
     myfont.setPointSize(12);
@@ -13,21 +13,17 @@ CentralTabWidget::CentralTabWidget(QWidget *parent) {
     this->setAppBarHeight(0);
     this->setMinimumWidth(350);
 
-    // 先初始化组件
-    initCameraDetection();
-    initializeComponents();  // 新增：组件初始化
-
+    // 初始化组件
+    initializeComponents();
     initUI();
     initConnections();
-    populateCameraCombo();
-
 }
 
 CentralTabWidget::~CentralTabWidget()
 {
 }
 
-// 新增组件初始化函数
+// 组件初始化函数
 void CentralTabWidget::initializeComponents() {
     // 初始化所有组件
     cameraComboBox = new ElaComboBox();
@@ -41,6 +37,7 @@ void CentralTabWidget::initializeComponents() {
     startCameraBtn->setText("启动摄像头");
     startMicrophoneBtn->setText("启动麦克风");
 
+    cameraComboBox->addItem("默认摄像头", "default_camera");
     // 麦克风选项
     microphoneComboBox->addItem("默认麦克风", "default_mic");
     microphoneComboBox->addItem("USB麦克风", "usb_mic");
@@ -56,15 +53,16 @@ void CentralTabWidget::initializeComponents() {
     frameRateComboBox->addItem("30 FPS", 30);
     frameRateComboBox->addItem("60 FPS", 60);
 }
+
 void CentralTabWidget::initUI()
 {
-
     mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(10, 10, 10, 10);
 
     // 直接创建设备控制面板
     createDeviceControls();
 }
+
 void CentralTabWidget::createDeviceControls() {
     // 摄像头选择行
     QHBoxLayout *cameraSelectLayout = new QHBoxLayout();
@@ -127,10 +125,27 @@ void CentralTabWidget::createDeviceControls() {
     // 添加弹簧使组件集中在上方
     mainLayout->addStretch();
 }
+
 void CentralTabWidget::onStartCameraClicked()
 {
-    QString selectedCamera = cameraComboBox->currentData().toString();
-    emit startCameraRequested(selectedCamera);
+    QString cameraId = cameraComboBox->currentData().toString();
+    QString resolution = resolutionComboBox->currentData().toString();
+    int frameRate = frameRateComboBox->currentData().toInt();
+
+    if (cameraId.isEmpty()) {
+        // 显示错误消息
+        currentCameraText->setText("错误: 请选择一个摄像头");
+        return;
+    }
+
+    // 发射信号
+    CameraConfig config;
+    config.cameraId = cameraId;
+    config.resolution = resolution;
+    config.frameRate = frameRate;
+    config.isActive = true;
+
+    emit startCameraRequested(config);
 }
 
 void CentralTabWidget::onStartMicrophoneClicked()
@@ -141,58 +156,24 @@ void CentralTabWidget::onStartMicrophoneClicked()
 
 void CentralTabWidget::onCurrentCameraChanged(int index)
 {
+    if (index < 0) return;
+
     QString cameraName = cameraComboBox->itemText(index);
-    currentCameraText->setText(QString("当前摄像头: %1").arg(cameraName));
     QString cameraId = cameraComboBox->itemData(index).toString();
-    emit cameraChanged(cameraId);
+    currentCameraText->setText(QString("当前摄像头: %1").arg(cameraName));
 }
 
 void CentralTabWidget::onCurrentMicrophoneChanged(int index)
 {
-    QString microphoneName = microphoneComboBox->itemText(index);
-    currentMicrophoneText->setText(QString("当前麦克风: %1").arg(microphoneName));
-    QString microphoneId = microphoneComboBox->itemData(index).toString();
-    emit microphoneChanged(microphoneId);
+    // 处理麦克风选择变化
 }
 
 void CentralTabWidget::initConnections()
 {
-    // 连接设备控制信号
     connect(startCameraBtn, &ElaPushButton::clicked, this, &CentralTabWidget::onStartCameraClicked);
     connect(startMicrophoneBtn, &ElaPushButton::clicked, this, &CentralTabWidget::onStartMicrophoneClicked);
     connect(cameraComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &CentralTabWidget::onCurrentCameraChanged);
     connect(microphoneComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &CentralTabWidget::onCurrentMicrophoneChanged);
-
-}
-
-void CentralTabWidget::initCameraDetection() {
-    m_cameraAdapter = new CameraDetectorAdapter(this);
-
-}
-
-void CentralTabWidget::populateCameraCombo() {
-    cameraComboBox->clear();
-
-    // 获取可用摄像头列表
-    auto cameras = m_cameraAdapter->getAvailableCameras();
-
-    if (cameras.isEmpty()) {
-        cameraComboBox->addItem("无可用摄像头", "");
-        currentCameraText->setText("当前摄像头: 无可用设备");
-    } else {
-        for (const auto& camera : cameras) {
-            cameraComboBox->addItem(camera.name, camera.id);
-        }
-        // 默认选择第一个摄像头
-        if (cameraComboBox->count() > 0) {
-            cameraComboBox->setCurrentIndex(0);
-            onCurrentCameraChanged(0);  // 触发状态更新
-        }
-    }
-}
-
-void CentralTabWidget::onCameraDetectionCompleted() {
-    populateCameraCombo();
 }

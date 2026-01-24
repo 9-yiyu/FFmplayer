@@ -6,16 +6,15 @@
 #include "src/Log/Log.h"
 #include "src/FFmplayer/CameraDetector.h"
 
-int main(int argc, char *argv[]) {
 
+int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     ElaApplication::getInstance()->init();
     Log::init();
+
     LOG_INFO("FFMPlayer start");
-    mainwindows*  m = new mainwindows();
+    mainwindows* m = new mainwindows();
     m->show();
 
     return app.exec();
-
-
 }

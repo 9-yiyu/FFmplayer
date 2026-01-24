@@ -10,15 +10,9 @@
 #include <QList>
 #include <QString>
 #include <functional>
-
+#include "../Base/BaseStructures.h"
 // 适配后的摄像头信息结构
-struct AdaptedCameraInfo {
-    QString id;                    // 摄像头唯一标识
-    QString name;                  // 摄像头名称
-    QString description;           // 摄像头描述
-    QList<QPair<int, int>> supportedResolutions;  // 支持的分辨率列表 (width, height)
-    double maxFrameRate;          // 最大帧率
-};
+
 
 class CameraDetectorAdapter : public QObject
 {
@@ -27,6 +21,11 @@ Q_OBJECT
 public:
     explicit CameraDetectorAdapter(QObject *parent = nullptr);
     ~CameraDetectorAdapter();
+    // 获取指定摄像头支持的分辨率列表
+    QList<QPair<int, int>> getSupportedResolutions(const QString& cameraId);
+
+    // 获取指定摄像头支持的帧率范围
+    QList<int> getSupportedFrameRates(const QString& cameraId, const QSize& resolution);
 
     // 获取摄像头列表（适配后格式）
     QList<AdaptedCameraInfo> getAvailableCameras();

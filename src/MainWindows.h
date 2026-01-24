@@ -12,7 +12,8 @@
 #include "Weight/CentralWeiget.h"
 #include "Weight/CentralDockWeiget.h"
 #include "ElaDockWidget.h"
-
+#include "../src/Base/BaseStructures.h"
+#
 class mainwindows : public ElaWindow
 {
 public:
@@ -33,7 +34,7 @@ public:
     void initConnections();
 
     Q_SLOT void onShowCentralDockWidget();
-    Q_SLOT void onstartCameraRequested(const QString& cameraId);
+    Q_SLOT void onstartCameraRequested(const CameraConfig& config);
 
 private:
     //界面中心显示区域
