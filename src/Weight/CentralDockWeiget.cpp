@@ -4,6 +4,7 @@
 #include <QHBoxLayout>
 #include "CentralDockWeiget.h"
 #include "QFont"
+#include "../FFmplayer/CameraDetectorAdapter.h"
 
 CentralTabWidget::CentralTabWidget(QWidget *parent) {
     QFont myfont;
@@ -13,9 +14,14 @@ CentralTabWidget::CentralTabWidget(QWidget *parent) {
     this->setAppBarHeight(0);
     this->setMinimumWidth(350);
 
+    // 初始化摄像头适配器
+    m_cameraAdapter = new CameraDetectorAdapter(this);
+
     // 初始化组件
     initializeComponents();
     initUI();
+    // 从适配器获取摄像头列表并填充到组合框
+    populateCameraComboFromAdapter();
     initConnections();
 }
 
@@ -37,7 +43,6 @@ void CentralTabWidget::initializeComponents() {
     startCameraBtn->setText("启动摄像头");
     startMicrophoneBtn->setText("启动麦克风");
 
-    cameraComboBox->addItem("默认摄像头", "default_camera");
     // 麦克风选项
     microphoneComboBox->addItem("默认麦克风", "default_mic");
     microphoneComboBox->addItem("USB麦克风", "usb_mic");
@@ -176,4 +181,12 @@ void CentralTabWidget::initConnections()
             this, &CentralTabWidget::onCurrentCameraChanged);
     connect(microphoneComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &CentralTabWidget::onCurrentMicrophoneChanged);
+}
+
+void CentralTabWidget::populateCameraComboFromAdapter()
+{
+    if (m_cameraAdapter && cameraComboBox) {
+        // 使用适配器的新功能填充摄像头组合框
+        m_cameraAdapter->populateCameraComboBox(cameraComboBox);
+    }
 }

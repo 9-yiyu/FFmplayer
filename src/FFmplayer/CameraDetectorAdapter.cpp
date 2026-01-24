@@ -3,7 +3,6 @@
 //
 
 #include "CameraDetectorAdapter.h"
-#include "CameraDetectorAdapter.h"
 #include "../Log/Log.h"
 
 CameraDetectorAdapter::CameraDetectorAdapter(QObject *parent)
@@ -117,3 +116,26 @@ void CameraDetectorAdapter::setOnCameraParametersReceived(
 }
 
 
+
+void CameraDetectorAdapter::populateCameraComboBox(QComboBox *comboBox)
+{
+    if (!comboBox) {
+        LOG_WARN("CameraDetectorAdapter::populateCameraComboBox - comboBox is null");
+        return;
+    }
+    
+    // 清空现有的项
+    comboBox->clear();
+    
+    // 获取摄像头列表并添加到组合框
+    auto cameras = getAvailableCameras();
+    
+    if (cameras.isEmpty()) {
+        comboBox->addItem("无可用摄像头", "");
+    } else {
+        for (const auto& camera : cameras) {
+            // 添加摄像头名称作为显示文本，摄像头ID作为用户数据
+            comboBox->addItem(camera.name, camera.id);
+        }
+    }
+}

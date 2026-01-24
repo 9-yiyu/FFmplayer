@@ -10,6 +10,7 @@
 #include <QList>
 #include <QString>
 #include <functional>
+#include <QComboBox>
 #include "../Base/BaseStructures.h"
 // 适配后的摄像头信息结构
 
@@ -39,6 +40,11 @@ public:
     // 设置摄像头参数获取回调
     void setOnCameraParametersReceived(
             std::function<void(const QString&, int, int, double)> callback);
+
+
+
+    // 新增函数：将摄像头名称添加到指定的QComboBox
+    void populateCameraComboBox(QComboBox *comboBox);
 
 private:
     CameraDetector *m_detector;

@@ -19,6 +19,7 @@
 #include "ElaText.h"
 #include "ElaWidget.h"
 #include "../Base/BaseStructures.h"
+#include "../FFmplayer/CameraDetectorAdapter.h"
 
 class CentralTabWidget : public ElaWidget
 {
@@ -38,12 +39,14 @@ private:
     void initConnections();
     void createDeviceControls();
     void initializeComponents();
+    void populateCameraComboFromAdapter();  // 新增：从适配器获取摄像头列表并添加到组合框
 signals:
     void startCameraRequested(const CameraConfig& config);
     void startMicrophoneRequested(const QString& microphoneId);
 
 private:
     QVBoxLayout *mainLayout;
+    CameraDetectorAdapter *m_cameraAdapter;  // 新增：摄像头适配器成员变量
     // 设备控制组件
     ElaPushButton *startCameraBtn;
     ElaPushButton *startMicrophoneBtn;
