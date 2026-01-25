@@ -227,3 +227,106 @@ QString FFmplayerCameraParamManager::getSettingsKey(const QString& deviceId) con
 {
     return m_settingsGroup + "/" + deviceId;
 }
+
+
+
+CameraParams FFmplayerCameraParamManager::parseAndProcessCameraStartParams(const CameraConfig &logParams) {
+    // 创建 CameraParams 对象
+    CameraParams params;
+
+    // 从 CameraConfig 复制基本参数
+    params.deviceId = logParams.cameraId;
+    params.deviceName = logParams.deviceName.isEmpty() ? logParams.cameraId : logParams.deviceName;
+    params.frameRate = logParams.frameRate;
+    params.pixelFormat = logParams.pixelFormat;
+
+    // 解析分辨率字符串 (例如 "640x480")
+    if (!logParams.resolution.isEmpty()) {
+        QStringList resParts = logParams.resolution.split('x');
+        if (resParts.size() == 2) {
+            params.resolution = QSize(resParts[0].toInt(), resParts[1].toInt());
+        } else {
+            // 如果分辨率格式不正确，使用默认值
+            params.resolution = QSize(640, 480);
+            LOG_WARN("Invalid resolution format: {}, using default 640x480", logParams.resolution.toStdString());
+        }
+    } else {
+        params.resolution = QSize(640, 480);
+    }
+
+    // 设置其他默认参数
+    params.bitRate = 2000000;
+    params.quality = 80;
+    params.hardwareAcceleration = true;
+    params.bufferSize = 10;
+    params.autoAdjust = true;
+
+    // 验证参数
+    if (validateParams(params) && logParams.isActive) {
+        // 存储参数
+        setCameraParams(logParams.cameraId, params);
+        LOG_DEBUG("Valid parameters stored for device: {}", logParams.cameraId.toStdString());
+    } else if (!logParams.isActive) {
+        LOG_WARN("Camera is not active, using generated defaults for device: {}", logParams.cameraId.toStdString());
+        params = generateDefaultParamsForDevice(logParams.cameraId);
+    } else {
+        LOG_WARN("Invalid parameters detected, using generated defaults for device: {}", logParams.cameraId.toStdString());
+        params = generateDefaultParamsForDevice(logParams.cameraId);
+    }
+
+    return params;
+}
+
+QMap<QString, QVariant> FFmplayerCameraParamManager::convertParamsToFFmpegFormat(const CameraParams &params) {
+    QMap<QString, QVariant> ffmpegParams;
+
+    // 输入设备参数
+    ffmpegParams.insert("video_size", QString("%1x%2").arg(params.resolution.width()).arg(params.resolution.height()));
+    ffmpegParams.insert("framerate", params.frameRate);
+    ffmpegParams.insert("pixel_format", params.pixelFormat);
+    ffmpegParams.insert("input_format", params.pixelFormat);  // 直接使用像素格式作为输入格式
+
+    // 编码参数
+    ffmpegParams.insert("bit_rate", params.bitRate);
+    ffmpegParams.insert("qscale", params.quality / 10);  // 质量映射到量化参数
+    ffmpegParams.insert("preset", "medium");  // 编码预设
+
+    // 硬件加速参数
+    if (params.hardwareAcceleration) {
+        ffmpegParams.insert("hwaccel", "auto");
+    }
+
+    // 其他参数
+    ffmpegParams.insert("buffer_size", params.bufferSize * 1024);  // 转换为字节单位
+
+    LOG_DEBUG("Converted parameters to FFmpeg format for device: {}", params.deviceId.toStdString());
+
+    return ffmpegParams;
+}
+
+QString FFmplayerCameraParamManager::extractParamValue(const QString &logString, const QString &paramName) {
+    // 查找参数名的位置
+    int startIndex = logString.indexOf(paramName);
+    if (startIndex == -1) {
+        return QString();  // 未找到参数名
+    }
+
+    // 移动到参数名后面的位置
+    startIndex += paramName.length();
+
+    // 查找下一个逗号或字符串结尾的位置
+    int endIndex = logString.indexOf(',', startIndex);
+    if (endIndex == -1) {
+        endIndex = logString.length();  // 如果没找到逗号，说明是最后一个参数
+    }
+
+    // 提取参数值并去除首尾空白字符
+    QString value = logString.mid(startIndex, endIndex - startIndex).trimmed();
+
+    // 如果参数值以引号开始和结束，去掉引号
+    if (value.startsWith('"') && value.endsWith('"')) {
+        value = value.mid(1, value.length() - 2);
+    }
+
+    return value;
+}

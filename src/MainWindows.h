@@ -13,7 +13,7 @@
 #include "Weight/CentralDockWeiget.h"
 #include "ElaDockWidget.h"
 #include "../src/Base/BaseStructures.h"
-#
+#include "../src/FFmplayer/FFmplayerManager.h"
 class mainwindows : public ElaWindow
 {
 public:
@@ -44,6 +44,7 @@ private:
     CentralTabWidget *myCentralTabWidget{nullptr}; //控制设置停靠组件
     ElaMenu* iconMenu{nullptr};//菜单组件
     QAction* ShowCentralDockWidgetAction{nullptr}; //控制显示行为
+    FFmplayerManager *myFFmplayerManager{nullptr};
 };
 
 

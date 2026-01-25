@@ -63,6 +63,7 @@ struct CameraParams {
 
 // 摄像头配置结构体 - 用于传递启动参数
 struct CameraConfig {
+
     QString cameraId;
     QString resolution;
     int frameRate;

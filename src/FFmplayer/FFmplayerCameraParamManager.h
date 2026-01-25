@@ -25,22 +25,22 @@ public:
 
     // 设置摄像头参数
     void setCameraParams(const QString& deviceId, const CameraParams& params);
-
+    // 处理摄像头启动参数字符串
+    CameraParams parseAndProcessCameraStartParams(const CameraConfig& logParams);
+    // 将参数转换为FFmpeg可识别的格式
+    QMap<QString, QVariant> convertParamsToFFmpegFormat(const CameraParams& params);
+    // 从日志参数字符串中提取单个参数值
+    static QString extractParamValue(const QString& logString, const QString& paramName);
     // 获取摄像头参数
     CameraParams getCameraParams(const QString& deviceId);
-
     // 获取默认参数
     CameraParams getDefaultParams(const QString& deviceId);
-
     // 检查参数是否有效
     bool validateParams(const CameraParams& params);
-
     // 保存参数到配置
     void saveParams(const QString& deviceId);
-
     // 从配置加载参数
     void loadParams(const QString& deviceId);
-
     // 保存所有参数到配置
     void saveAllParams();
 

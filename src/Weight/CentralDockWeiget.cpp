@@ -151,6 +151,7 @@ void CentralTabWidget::onStartCameraClicked()
 {
     QString cameraId = cameraComboBox->currentData().toString();
     QString resolution = resolutionComboBox->currentData().toString();
+    QString deviceName= cameraComboBox->currentText();
     int frameRate = frameRateComboBox->currentData().toInt();
 
     if (cameraId.isEmpty()) {
@@ -161,6 +162,7 @@ void CentralTabWidget::onStartCameraClicked()
 
     // 发射信号
     CameraConfig config;
+    config.deviceName = deviceName;
     config.cameraId = cameraId;
     config.resolution = resolution;
     config.frameRate = frameRate;

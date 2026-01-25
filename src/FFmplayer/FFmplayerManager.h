@@ -14,6 +14,12 @@ class FFmplayerManager:QObject {
 public:
     FFmplayerManager();
     ~FFmplayerManager();
+
+    // 处理摄像头启动参数
+    bool processCameraStartParams(const CameraConfig& logParams);
+
+// 启动摄像头
+    bool startCameraWithParams(const QString& logParams);
 private:
 
     // 创建处理器实例

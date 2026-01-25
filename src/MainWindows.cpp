@@ -8,7 +8,7 @@
 #include "Log/Log.h"
 #include "Weight/CentralDockWeiget.h"
 mainwindows::mainwindows(QWidget *parent) : ElaWindow(parent) {
-
+    myFFmplayerManager=new FFmplayerManager();
     initUI();
     initConnections();
 }
@@ -110,9 +110,12 @@ void mainwindows::initConnections() {
 
 void mainwindows::onstartCameraRequested(const CameraConfig& config) {
     //这里应该调用ffmpeg的接口来打开相机
-    LOG_INFO("Starting camera - Device ID: {}, Resolution: {}, Frame Rate: {}, Pixel Format: {}",
+    LOG_INFO("Starting camera - DeviceName：{},Device ID: {}, Resolution: {}, Frame Rate: {}, Pixel Format: {}",
+             config.deviceName.toStdString(),
              config.cameraId.toStdString(),
              config.resolution.toStdString(),
              config.frameRate,
              config.pixelFormat.toStdString());
+    myFFmplayerManager->processCameraStartParams(config);
+
 }
