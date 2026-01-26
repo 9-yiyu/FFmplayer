@@ -4,22 +4,36 @@
 
 #include "FFmplayerCameraProcessor.h"
 #include "../Log/Log.h"
+#include <QApplication>
+#include <QMutexLocker>
+#include <QThread>
 
 FFmplayerCameraProcessor::FFmplayerCameraProcessor(QObject *parent) : QObject(parent) {
-    m_iniyalized=false;
+    m_iniyalized = false;
+    m_formatContext = nullptr;
+    m_codecContext = nullptr;
+    m_codec = nullptr;
+    m_videoStreamIndex = -1;
+    m_swsContext = nullptr;
+    m_isRunning = false;
+    m_isOpened = false;
+    m_workerThread = nullptr;
+    
     initialize();
     initConnected();
 }
 
 FFmplayerCameraProcessor::~FFmplayerCameraProcessor() {
-
+    stopCapture();
+    closeCamera();
 }
 
 void FFmplayerCameraProcessor::initialize() {
     avdevice_register_all();
     avformat_network_init();
-    m_iniyalized=true;
+    m_iniyalized = true;
 }
+
 void FFmplayerCameraProcessor::initConnected() {
     connect(this, &FFmplayerCameraProcessor::paramsStored, this, &FFmplayerCameraProcessor::paramsLoaded);
 }
@@ -28,10 +42,9 @@ void FFmplayerCameraProcessor::setCameraParams(const CameraParams &Params) {
     if (validateParams(Params)) {
         m_params = Params;
         LOG_DEBUG("参数储存成功");
-       Q_EMIT paramsStored();
+        Q_EMIT paramsStored();
     } else {
         LOG_ERROR("参数储存失败");
-
     }
 }
 
@@ -89,15 +102,280 @@ void FFmplayerCameraProcessor::paramsLoaded() {
               params.resolution.height(),
               params.frameRate,
               params.pixelFormat.toStdString());
-    if(!m_iniyalized)
-    {
+    
+    if(!m_iniyalized) {
         initialize();
     }
-    AVDictionary* options =  congigureFFmpegOaraneters(params);
+    
+    openCamera();
+}
+
+bool FFmplayerCameraProcessor::openCamera() {
+    QMutexLocker locker(&m_mutex);
+    
+    if (m_isOpened) {
+        LOG_WARNING("Camera is already opened");
+        return true;
+    }
+    
+    CameraParams params = getCameraParams();
+    AVDictionary* options = congigureFFmpegOaraneters(params);
     const AVInputFormat *inputFormat = av_find_input_format("dshow");
+    
+    if (!inputFormat) {
+        LOG_ERROR("Failed to find input format 'dshow'");
+        av_dict_free(&options);
+        Q_EMIT cameraOpened(false);
+        return false;
+    }
+    std::string deviceName ="video="+params.deviceName.toStdString();
+    // 打开摄像头设备
+    if (avformat_open_input(&m_formatContext, deviceName.c_str(), inputFormat, nullptr) != 0) {
+        LOG_ERROR("Failed to open camera device: {}", params.deviceId.toStdString());
+        av_dict_free(&options);
+        Q_EMIT cameraOpened(false);
+        return false;
+    }
+    
+    av_dict_free(&options);
+    
+    // 获取流信息
+    if (avformat_find_stream_info(m_formatContext, nullptr) < 0) {
+        LOG_ERROR("Failed to get stream information");
+        avformat_close_input(&m_formatContext);
+        m_formatContext = nullptr;
+        Q_EMIT cameraOpened(false);
+        return false;
+    }
+    
+    // 查找视频流
+    m_videoStreamIndex = -1;
+    for (unsigned int i = 0; i < m_formatContext->nb_streams; i++) {
+        if (m_formatContext->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
+            m_videoStreamIndex = i;
+            break;
+        }
+    }
+    
+    if (m_videoStreamIndex == -1) {
+        LOG_ERROR("Failed to find video stream");
+        avformat_close_input(&m_formatContext);
+        m_formatContext = nullptr;
+        Q_EMIT cameraOpened(false);
+        return false;
+    }
+    
+    // 获取解码器
+    AVCodecParameters *codecParams = m_formatContext->streams[m_videoStreamIndex]->codecpar;
+    m_codec = avcodec_find_decoder(codecParams->codec_id);
+    
+    if (!m_codec) {
+        LOG_ERROR("Failed to find decoder");
+        avformat_close_input(&m_formatContext);
+        m_formatContext = nullptr;
+        Q_EMIT cameraOpened(false);
+        return false;
+    }
+    
+    // 创建解码器上下文
+    m_codecContext = avcodec_alloc_context3(m_codec);
+    if (!m_codecContext) {
+        LOG_ERROR("Failed to allocate codec context");
+        avformat_close_input(&m_formatContext);
+        m_formatContext = nullptr;
+        Q_EMIT cameraOpened(false);
+        return false;
+    }
+    
+    // 复制解码器参数
+    if (avcodec_parameters_to_context(m_codecContext, codecParams) < 0) {
+        LOG_ERROR("Failed to copy codec parameters");
+        avcodec_free_context(&m_codecContext);
+        avformat_close_input(&m_formatContext);
+        m_formatContext = nullptr;
+        Q_EMIT cameraOpened(false);
+        return false;
+    }
+    
+    // 打开解码器
+    if (avcodec_open2(m_codecContext, m_codec, nullptr) < 0) {
+        LOG_ERROR("Failed to open codec");
+        avcodec_free_context(&m_codecContext);
+        avformat_close_input(&m_formatContext);
+        m_formatContext = nullptr;
+        Q_EMIT cameraOpened(false);
+        return false;
+    }
+    
+    m_isOpened = true;
+    LOG_DEBUG("Camera opened successfully: {}", params.deviceId.toStdString());
+    Q_EMIT cameraOpened(true);
+    return true;
+}
 
+void FFmplayerCameraProcessor::startCapture() {
+    QMutexLocker locker(&m_mutex);
+    
+    if (m_isRunning) {
+        LOG_WARNING("Capture is already running");
+        return;
+    }
+    
+    if (!m_isOpened) {
+        if (!openCamera()) {
+            LOG_ERROR("Failed to start capture: camera not opened");
+            return;
+        }
+    }
+    
+    m_isRunning = true;
+    
+    // 创建工作线程
+    m_workerThread = new QThread();
+    
+    // 创建一个信号槽连接，用于在新线程中调用onCaptureFrame
+    connect(m_workerThread, &QThread::started, this, &FFmplayerCameraProcessor::onCaptureFrame);
+    
+    // 将当前对象移动到工作线程
+    this->moveToThread(m_workerThread);
+    
+    // 启动线程
+    m_workerThread->start();
+    
+    LOG_DEBUG("Capture started");
+}
 
+void FFmplayerCameraProcessor::stopCapture() {
+    QMutexLocker locker(&m_mutex);
+    
+    if (!m_isRunning) {
+        LOG_WARNING("Capture is not running");
+        return;
+    }
+    
+    m_isRunning = false;
+    
+    // 等待线程结束
+    if (m_workerThread) {
+        m_workerThread->quit();
+        m_workerThread->wait();
+        delete m_workerThread;
+        m_workerThread = nullptr;
+        
+        // 将对象移回主线程
+        this->moveToThread(QApplication::instance()->thread());
+    }
+    
+    LOG_DEBUG("Capture stopped");
+}
 
+void FFmplayerCameraProcessor::closeCamera() {
+    QMutexLocker locker(&m_mutex);
+    
+    if (!m_isOpened) {
+        return;
+    }
+    
+    // 释放解码器
+    if (m_codecContext) {
+        avcodec_close(m_codecContext);
+        avcodec_free_context(&m_codecContext);
+        m_codecContext = nullptr;
+    }
+    
+    // 释放格式上下文
+    if (m_formatContext) {
+        avformat_close_input(&m_formatContext);
+        m_formatContext = nullptr;
+    }
+    
+    // 释放sws上下文
+    if (m_swsContext) {
+        sws_freeContext(m_swsContext);
+        m_swsContext = nullptr;
+    }
+    
+    m_videoStreamIndex = -1;
+    m_codec = nullptr;
+    m_isOpened = false;
+    
+    LOG_DEBUG("Camera closed");
+    Q_EMIT cameraClosed();
+}
+
+void FFmplayerCameraProcessor::onCaptureFrame() {
+    AVPacket packet;
+    AVFrame *frame = av_frame_alloc();
+    AVFrame *rgbFrame = av_frame_alloc();
+    
+    if (!frame || !rgbFrame) {
+        LOG_ERROR("Failed to allocate frames");
+        av_frame_free(&frame);
+        av_frame_free(&rgbFrame);
+        return;
+    }
+    
+    // 计算RGB帧的缓冲区大小
+    int width = m_codecContext->width;
+    int height = m_codecContext->height;
+    int numBytes = av_image_get_buffer_size(AV_PIX_FMT_RGB24, width, height, 1);
+    uint8_t *buffer = (uint8_t *)av_malloc(numBytes * sizeof(uint8_t));
+    
+    if (!buffer) {
+        LOG_ERROR("Failed to allocate buffer");
+        av_frame_free(&frame);
+        av_frame_free(&rgbFrame);
+        return;
+    }
+    
+    // 设置RGB帧的缓冲区
+    av_image_fill_arrays(rgbFrame->data, rgbFrame->linesize, buffer, AV_PIX_FMT_RGB24, width, height, 1);
+    
+    while (m_isRunning) {
+        if (av_read_frame(m_formatContext, &packet) >= 0) {
+            if (packet.stream_index == m_videoStreamIndex) {
+                // 解码视频帧
+                if (avcodec_send_packet(m_codecContext, &packet) == 0) {
+                    while (avcodec_receive_frame(m_codecContext, frame) == 0) {
+                        // 初始化sws上下文
+                        if (!m_swsContext) {
+                            m_swsContext = sws_getContext(
+                                frame->width, frame->height, (AVPixelFormat)frame->format,
+                                width, height, AV_PIX_FMT_RGB24,
+                                SWS_BILINEAR, nullptr, nullptr, nullptr
+                            );
+                        }
+                        
+                        if (m_swsContext) {
+                            // 转换像素格式
+                            sws_scale(
+                                m_swsContext,
+                                (uint8_t const *const *)frame->data,
+                                frame->linesize,
+                                0,
+                                frame->height,
+                                rgbFrame->data,
+                                rgbFrame->linesize
+                            );
+                            
+                            // 创建QImage
+                            QImage image(rgbFrame->data[0], width, height, rgbFrame->linesize[0], QImage::Format_RGB888);
+                            
+                            // 发送信号，传递视频帧
+                            Q_EMIT frameReady(image.copy());
+                        }
+                    }
+                }
+            }
+            
+            av_packet_unref(&packet);
+        }
+    }
+    
+    // 释放资源
+    av_free(buffer);
+    av_frame_free(&rgbFrame);
+    av_frame_free(&frame);
 }
 
 AVDictionary* FFmplayerCameraProcessor::congigureFFmpegOaraneters(CameraParams params) {

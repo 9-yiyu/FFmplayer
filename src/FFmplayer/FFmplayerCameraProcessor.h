@@ -5,6 +5,7 @@
 #ifndef FFMPLAYER_FFMPLAYERCAMERAPROCESSOR_H
 #define FFMPLAYER_FFMPLAYERCAMERAPROCESSOR_H
 #include <QObject>
+#include <QMutex>
 #include "../Base/BaseStructures.h"
 
 extern "C" {
@@ -25,19 +26,48 @@ class FFmplayerCameraProcessor: public QObject {
         ~FFmplayerCameraProcessor()override;
         void initialize();
         void initConnected();
-    AVDictionary* congigureFFmpegOaraneters(CameraParams params);
+        AVDictionary* congigureFFmpegOaraneters(CameraParams params);
+        
 public:
         void setCameraParams(const CameraParams& params);
         CameraParams getCameraParams() const;
         bool validateParams(const CameraParams& params);
+        bool openCamera();
+        void startCapture();
+        void stopCapture();
+        void closeCamera();
+        
+    signals:
+        void frameReady(const QImage& image);
+        void cameraOpened(bool success);
+        void cameraClosed();
+        
+private slots:
+        void onCaptureFrame();
 
+        
 private:
-    Q_SIGNAL void paramsStored();
-    Q_SLOT void paramsLoaded();
-
+        Q_SIGNAL void paramsStored();
+        Q_SLOT void paramsLoaded();
+        
 private :
-    CameraParams m_params;
-    bool m_iniyalized;
+        CameraParams m_params;
+        bool m_iniyalized;
+        
+        // FFmpeg resources
+        AVFormatContext *m_formatContext;
+        AVCodecContext *m_codecContext;
+        const AVCodec *m_codec;
+        int m_videoStreamIndex;
+        SwsContext *m_swsContext;
+        
+        // Camera state
+        bool m_isRunning;
+        bool m_isOpened;
+        
+        // Threading
+        QThread *m_workerThread;
+        QMutex m_mutex;
 };
 
 

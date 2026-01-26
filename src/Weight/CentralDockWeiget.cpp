@@ -215,7 +215,7 @@ void CentralTabWidget::populateCameraComboFromAdapter()
 void CentralTabWidget::updateCameraParameters()
 {
     if (!m_cameraAdapter || !cameraComboBox) {
-        LOG_WARN("Camera adapter or camera combo box is null");
+        LOG_WARNING("Camera adapter or camera combo box is null");
         return;
     }
 
@@ -227,7 +227,7 @@ void CentralTabWidget::updateCameraParameters()
              cameraName.toStdString(), cameraId.toStdString());
 
     if (cameraId.isEmpty()) {
-        LOG_WARN("Camera ID is empty, cannot update parameters");
+        LOG_WARNING("Camera ID is empty, cannot update parameters");
         return;
     }
 
@@ -242,7 +242,7 @@ void CentralTabWidget::updateCameraParameters()
             LOG_DEBUG("Found {} supported resolutions", resolutions.size());
 
             if (resolutions.isEmpty()) {
-                LOG_WARN("No supported resolutions found, using defaults");
+                LOG_WARNING("No supported resolutions found, using defaults");
                 resolutionComboBox->addItem("640x480", "640x480");
                 resolutionComboBox->addItem("1280x720", "1280x720");
                 resolutionComboBox->addItem("1920x1080", "1920x1080");
@@ -274,7 +274,7 @@ void CentralTabWidget::updateCameraParameters()
             LOG_DEBUG("Found {} supported frame rates", frameRates.size());
 
             if (frameRates.isEmpty()) {
-                LOG_WARN("No supported frame rates found, using defaults");
+                LOG_WARNING("No supported frame rates found, using defaults");
                 frameRateComboBox->addItem("15 FPS", 15);
                 frameRateComboBox->addItem("30 FPS", 30);
                 frameRateComboBox->addItem("60 FPS", 60);
@@ -306,7 +306,7 @@ void CentralTabWidget::updateCameraParameters()
             LOG_DEBUG("Found {} supported formats", formats.size());
 
             if (formats.isEmpty()) {
-                LOG_WARN("No supported formats found, using defaults");
+                LOG_WARNING("No supported formats found, using defaults");
                 formatComboBox->addItem("YUV", "YUV");
                 formatComboBox->addItem("RGB", "RGB");
                 formatComboBox->addItem("MJPG", "MJPG");

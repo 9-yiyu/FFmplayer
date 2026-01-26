@@ -93,22 +93,22 @@ bool FFmplayerCameraParamManager::validateParams(const CameraParams& params)
 {
     // 验证参数的有效性
     if (params.resolution.width() <= 0 || params.resolution.height() <= 0) {
-        LOG_WARN("Invalid resolution: {}x{}", params.resolution.width(), params.resolution.height());
+        LOG_WARNING("Invalid resolution: {}x{}", params.resolution.width(), params.resolution.height());
         return false;
     }
 
     if (params.frameRate <= 0 || params.frameRate > 120) {
-        LOG_WARN("Invalid frame rate: {}", params.frameRate);
+        LOG_WARNING("Invalid frame rate: {}", params.frameRate);
         return false;
     }
 
     if (params.bitRate <= 0) {
-        LOG_WARN("Invalid bit rate: {}", params.bitRate);
+        LOG_WARNING("Invalid bit rate: {}", params.bitRate);
         return false;
     }
 
     if (params.quality < 0 || params.quality > 100) {
-        LOG_WARN("Invalid quality: {}", params.quality);
+        LOG_WARNING("Invalid quality: {}", params.quality);
         return false;
     }
 
@@ -118,7 +118,7 @@ bool FFmplayerCameraParamManager::validateParams(const CameraParams& params)
 void FFmplayerCameraParamManager::saveParams(const QString& deviceId)
 {
     if (!m_deviceParams.contains(deviceId)) {
-        LOG_WARN("No parameters to save for device: {}", deviceId.toStdString());
+        LOG_WARNING("No parameters to save for device: {}", deviceId.toStdString());
         return;
     }
 
@@ -172,7 +172,7 @@ void FFmplayerCameraParamManager::loadParams(const QString& deviceId)
         emit paramsLoaded(deviceId, params);
         LOG_INFO("Parameters loaded for device: {}", deviceId.toStdString());
     } else {
-        LOG_WARN("Loaded invalid parameters for device: {}, using defaults", deviceId.toStdString());
+        LOG_WARNING("Loaded invalid parameters for device: {}, using defaults", deviceId.toStdString());
         params = generateDefaultParamsForDevice(deviceId);
         m_deviceParams[deviceId] = params;
         emit paramsLoaded(deviceId, params);
@@ -248,7 +248,7 @@ CameraParams FFmplayerCameraParamManager::parseAndProcessCameraStartParams(const
         } else {
             // 如果分辨率格式不正确，使用默认值
             params.resolution = QSize(640, 480);
-            LOG_WARN("Invalid resolution format: {}, using default 640x480", logParams.resolution.toStdString());
+            LOG_WARNING("Invalid resolution format: {}, using default 640x480", logParams.resolution.toStdString());
         }
     } else {
         params.resolution = QSize(640, 480);
@@ -267,10 +267,10 @@ CameraParams FFmplayerCameraParamManager::parseAndProcessCameraStartParams(const
         setCameraParams(logParams.cameraId, params);
         LOG_DEBUG("Valid parameters stored for device: {}", logParams.cameraId.toStdString());
     } else if (!logParams.isActive) {
-        LOG_WARN("Camera is not active, using generated defaults for device: {}", logParams.cameraId.toStdString());
+        LOG_WARNING("Camera is not active, using generated defaults for device: {}", logParams.cameraId.toStdString());
         params = generateDefaultParamsForDevice(logParams.cameraId);
     } else {
-        LOG_WARN("Invalid parameters detected, using generated defaults for device: {}", logParams.cameraId.toStdString());
+        LOG_WARNING("Invalid parameters detected, using generated defaults for device: {}", logParams.cameraId.toStdString());
         params = generateDefaultParamsForDevice(logParams.cameraId);
     }
 

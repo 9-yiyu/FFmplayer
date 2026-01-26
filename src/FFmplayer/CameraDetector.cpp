@@ -19,7 +19,7 @@ void CameraDetector::detectCamerasUsingDirectShow() {
     // 初始化COM库
     HRESULT hr = CoInitialize(NULL);
     if (FAILED(hr)) {
-        LOG_WARN("Failed to initialize COM library");
+        LOG_WARNING("Failed to initialize COM library");
         return;
     }
 
@@ -90,7 +90,7 @@ QList<CameraDeviceInfo> CameraDetector::getCameraDevices() {
 int CameraDetector::getCameraParameters(const char* device_name) {
     HRESULT hr = CoInitialize(NULL);
     if (FAILED(hr)) {
-        LOG_WARN("Failed to initialize COM library");
+        LOG_WARNING("Failed to initialize COM library");
         return -1;
     }
 
@@ -144,7 +144,7 @@ int CameraDetector::getCameraParameters(const char* device_name) {
     }
 
     if (!pCap || !foundDevice) {  // 现在此行不再报错
-        LOG_WARN("Could not find or initialize the specified camera device: {}", device_name);
+        LOG_WARNING("Could not find or initialize the specified camera device: {}", device_name);
         CoUninitialize();
         return -1;
     }
@@ -157,7 +157,7 @@ int CameraDetector::getCameraParameters(const char* device_name) {
     hr = CoCreateInstance(CLSID_FilterGraph, NULL, CLSCTX_INPROC_SERVER,
                           IID_IGraphBuilder, (void**)&pGraph);
     if (FAILED(hr)) {
-        LOG_WARN("Failed to create filter graph");
+        LOG_WARNING("Failed to create filter graph");
         if (pCap) pCap->Release();  // 修正：添加空指针检查
         CoUninitialize();
         return -1;
@@ -166,7 +166,7 @@ int CameraDetector::getCameraParameters(const char* device_name) {
     hr = CoCreateInstance(CLSID_CaptureGraphBuilder2, NULL, CLSCTX_INPROC_SERVER,
                           IID_ICaptureGraphBuilder2, (void**)&pBuild);
     if (FAILED(hr)) {
-        LOG_WARN("Failed to create capture graph builder");
+        LOG_WARNING("Failed to create capture graph builder");
         pGraph->Release();
         if (pCap) pCap->Release();  // 修正：添加空指针检查
         CoUninitialize();
@@ -237,16 +237,16 @@ int CameraDetector::getCameraParameters(const char* device_name) {
                         delete[] pSCC;
                     }
                 } else {
-                    LOG_WARN("Unexpected capability size: {}", iSize);
+                    LOG_WARNING("Unexpected capability size: {}", iSize);
                 }
             } else {
-                LOG_WARN("Failed to get IAMStreamConfig interface or no video stream config available");
+                LOG_WARNING("Failed to get IAMStreamConfig interface or no video stream config available");
             }
         } else {
-            LOG_WARN("Failed to add filter to graph");
+            LOG_WARNING("Failed to add filter to graph");
         }
     } else {
-        LOG_WARN("Failed to set filter graph");
+        LOG_WARNING("Failed to set filter graph");
     }
 
     // 清理资源
@@ -265,7 +265,7 @@ QList<double> CameraDetector::getSupportedFrameRates(const QString& deviceId)
 
     HRESULT hr = CoInitialize(NULL);
     if (FAILED(hr)) {
-        LOG_WARN("Failed to initialize COM library in getSupportedFrameRates");
+        LOG_WARNING("Failed to initialize COM library in getSupportedFrameRates");
         return frameRates;
     }
 
@@ -321,7 +321,7 @@ QList<double> CameraDetector::getSupportedFrameRates(const QString& deviceId)
     }
 
     if (!pCap || !foundDevice) {
-        LOG_WARN("Could not find or initialize the specified camera device: {}", deviceId.toStdString());
+        LOG_WARNING("Could not find or initialize the specified camera device: {}", deviceId.toStdString());
         CoUninitialize();
         return frameRates;
     }
@@ -334,7 +334,7 @@ QList<double> CameraDetector::getSupportedFrameRates(const QString& deviceId)
     hr = CoCreateInstance(CLSID_FilterGraph, NULL, CLSCTX_INPROC_SERVER,
                           IID_IGraphBuilder, (void**)&pGraph);
     if (FAILED(hr) || !pGraph) {
-        LOG_WARN("Failed to create filter graph");
+        LOG_WARNING("Failed to create filter graph");
         pCap->Release();
         CoUninitialize();
         return frameRates;
@@ -344,7 +344,7 @@ QList<double> CameraDetector::getSupportedFrameRates(const QString& deviceId)
     hr = CoCreateInstance(CLSID_CaptureGraphBuilder2, NULL, CLSCTX_INPROC_SERVER,
                           IID_ICaptureGraphBuilder2, (void**)&pBuild);
     if (FAILED(hr) || !pBuild) {
-        LOG_WARN("Failed to create capture graph builder");
+        LOG_WARNING("Failed to create capture graph builder");
         pGraph->Release();
         pCap->Release();
         CoUninitialize();
@@ -354,7 +354,7 @@ QList<double> CameraDetector::getSupportedFrameRates(const QString& deviceId)
     // 设置过滤器图
     hr = pBuild->SetFiltergraph(pGraph);
     if (FAILED(hr)) {
-        LOG_WARN("Failed to set filter graph, HR: 0x{:x}", static_cast<unsigned int>(hr));
+        LOG_WARNING("Failed to set filter graph, HR: 0x{:x}", static_cast<unsigned int>(hr));
         pBuild->Release();
         pGraph->Release();
         pCap->Release();
@@ -365,7 +365,7 @@ QList<double> CameraDetector::getSupportedFrameRates(const QString& deviceId)
     // 添加捕获过滤器到图中
     hr = pGraph->AddFilter(pCap, L"Capture Filter");
     if (FAILED(hr)) {
-        LOG_WARN("Failed to add filter to graph, HR: 0x{:x}", static_cast<unsigned int>(hr));
+        LOG_WARNING("Failed to add filter to graph, HR: 0x{:x}", static_cast<unsigned int>(hr));
         pBuild->Release();
         pGraph->Release();
         pCap->Release();
@@ -428,12 +428,12 @@ QList<double> CameraDetector::getSupportedFrameRates(const QString& deviceId)
 
             std::sort(frameRates.begin(), frameRates.end(), std::greater<double>());
         } else {
-            LOG_WARN("Failed to get capabilities or unexpected capability size: {}", iSize);
+            LOG_WARNING("Failed to get capabilities or unexpected capability size: {}", iSize);
         }
 
         pSC->Release();
     } else {
-        LOG_WARN("Failed to get IAMStreamConfig interface or no video stream config available, HR: 0x{:x}", static_cast<unsigned int>(hr));
+        LOG_WARNING("Failed to get IAMStreamConfig interface or no video stream config available, HR: 0x{:x}", static_cast<unsigned int>(hr));
     }
 
     // 按照依赖关系的反向顺序释放COM对象
@@ -454,13 +454,13 @@ QList<QSize> CameraDetector::getSupportedResolutions(const QString& deviceId)
 
     // 验证输入参数
     if (deviceId.isEmpty()) {
-        LOG_WARN("Device ID is empty in getSupportedResolutions");
+        LOG_WARNING("Device ID is empty in getSupportedResolutions");
         return resolutions;
     }
 
     HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     if (FAILED(hr)) {
-        LOG_WARN("Failed to initialize COM library in getSupportedResolutions");
+        LOG_WARNING("Failed to initialize COM library in getSupportedResolutions");
         return resolutions;
     }
 
@@ -475,7 +475,7 @@ QList<QSize> CameraDetector::getSupportedResolutions(const QString& deviceId)
     hr = CoCreateInstance(CLSID_SystemDeviceEnum, NULL, CLSCTX_INPROC_SERVER,
                           IID_ICreateDevEnum, (void**)&pDevEnum);
     if (FAILED(hr)) {
-        LOG_WARN("Failed to create device enumerator, HR: 0x{:x}", static_cast<unsigned int>(hr));
+        LOG_WARNING("Failed to create device enumerator, HR: 0x{:x}", static_cast<unsigned int>(hr));
         CoUninitialize();
         return resolutions;
     }
@@ -523,7 +523,7 @@ QList<QSize> CameraDetector::getSupportedResolutions(const QString& deviceId)
     pDevEnum->Release();
 
     if (!pCap || !foundDevice) {
-        LOG_WARN("Could not find or initialize the specified camera device: {}", deviceId.toStdString());
+        LOG_WARNING("Could not find or initialize the specified camera device: {}", deviceId.toStdString());
         CoUninitialize();
         return resolutions;
     }
@@ -536,7 +536,7 @@ QList<QSize> CameraDetector::getSupportedResolutions(const QString& deviceId)
     hr = CoCreateInstance(CLSID_FilterGraph, NULL, CLSCTX_INPROC_SERVER,
                           IID_IGraphBuilder, (void**)&pGraph);
     if (FAILED(hr) || !pGraph) {
-        LOG_WARN("Failed to create filter graph, HR: 0x{:x}", static_cast<unsigned int>(hr));
+        LOG_WARNING("Failed to create filter graph, HR: 0x{:x}", static_cast<unsigned int>(hr));
         pCap->Release();
         CoUninitialize();
         return resolutions;
@@ -545,7 +545,7 @@ QList<QSize> CameraDetector::getSupportedResolutions(const QString& deviceId)
     // 添加捕获过滤器到图中
     hr = pGraph->AddFilter(pCap, L"Capture Filter");
     if (FAILED(hr)) {
-        LOG_WARN("Failed to add filter to graph, HR: 0x{:x}", static_cast<unsigned int>(hr));
+        LOG_WARNING("Failed to add filter to graph, HR: 0x{:x}", static_cast<unsigned int>(hr));
         pGraph->Release();
         pCap->Release();
         CoUninitialize();
@@ -556,7 +556,7 @@ QList<QSize> CameraDetector::getSupportedResolutions(const QString& deviceId)
     hr = CoCreateInstance(CLSID_CaptureGraphBuilder2, NULL, CLSCTX_INPROC_SERVER,
                           IID_ICaptureGraphBuilder2, (void**)&pBuild);
     if (FAILED(hr) || !pBuild) {
-        LOG_WARN("Failed to create capture graph builder, HR: 0x{:x}", static_cast<unsigned int>(hr));
+        LOG_WARNING("Failed to create capture graph builder, HR: 0x{:x}", static_cast<unsigned int>(hr));
         pGraph->Release();
         pCap->Release();
         CoUninitialize();
@@ -566,7 +566,7 @@ QList<QSize> CameraDetector::getSupportedResolutions(const QString& deviceId)
     // 设置过滤器图
     hr = pBuild->SetFiltergraph(pGraph);
     if (FAILED(hr)) {
-        LOG_WARN("Failed to set filter graph, HR: 0x{:x}", static_cast<unsigned int>(hr));
+        LOG_WARNING("Failed to set filter graph, HR: 0x{:x}", static_cast<unsigned int>(hr));
         pBuild->Release();
         pGraph->Release();
         pCap->Release();
@@ -642,13 +642,13 @@ QList<QSize> CameraDetector::getSupportedResolutions(const QString& deviceId)
                 return a.width() * a.height() > b.width() * b.height();
             });
         } else {
-            LOG_WARN("Failed to get capabilities or unexpected capability size: {}, HR: 0x{:x}",
+            LOG_WARNING("Failed to get capabilities or unexpected capability size: {}, HR: 0x{:x}",
                      iSize, static_cast<unsigned int>(hr));
         }
 
         pSC->Release();
     } else {
-        LOG_WARN("Failed to get IAMStreamConfig interface or no video stream config available, HR: 0x{:x}",
+        LOG_WARNING("Failed to get IAMStreamConfig interface or no video stream config available, HR: 0x{:x}",
                  static_cast<unsigned int>(hr));
     }
 
@@ -669,7 +669,7 @@ QList<QString> CameraDetector::getSupportedFormats(const QString& deviceId)
 
     HRESULT hr = CoInitialize(NULL);
     if (FAILED(hr)) {
-        LOG_WARN("Failed to initialize COM library in getSupportedFormats");
+        LOG_WARNING("Failed to initialize COM library in getSupportedFormats");
         return formats;
     }
 
@@ -725,7 +725,7 @@ QList<QString> CameraDetector::getSupportedFormats(const QString& deviceId)
     }
 
     if (!pCap || !foundDevice) {
-        LOG_WARN("Could not find or initialize the specified camera device: {}", deviceId.toStdString());
+        LOG_WARNING("Could not find or initialize the specified camera device: {}", deviceId.toStdString());
         CoUninitialize();
         return formats;
     }
@@ -738,7 +738,7 @@ QList<QString> CameraDetector::getSupportedFormats(const QString& deviceId)
     hr = CoCreateInstance(CLSID_FilterGraph, NULL, CLSCTX_INPROC_SERVER,
                           IID_IGraphBuilder, (void**)&pGraph);
     if (FAILED(hr) || !pGraph) {
-        LOG_WARN("Failed to create filter graph");
+        LOG_WARNING("Failed to create filter graph");
         pCap->Release();
         CoUninitialize();
         return formats;
@@ -747,7 +747,7 @@ QList<QString> CameraDetector::getSupportedFormats(const QString& deviceId)
     // 添加捕获过滤器到图中
     hr = pGraph->AddFilter(pCap, L"Capture Filter");
     if (FAILED(hr)) {
-        LOG_WARN("Failed to add filter to graph");
+        LOG_WARNING("Failed to add filter to graph");
         pGraph->Release();
         pCap->Release();
         CoUninitialize();
@@ -758,7 +758,7 @@ QList<QString> CameraDetector::getSupportedFormats(const QString& deviceId)
     hr = CoCreateInstance(CLSID_CaptureGraphBuilder2, NULL, CLSCTX_INPROC_SERVER,
                           IID_ICaptureGraphBuilder2, (void**)&pBuild);
     if (FAILED(hr) || !pBuild) {
-        LOG_WARN("Failed to create capture graph builder");
+        LOG_WARNING("Failed to create capture graph builder");
         pGraph->Release();
         pCap->Release();
         CoUninitialize();
@@ -768,7 +768,7 @@ QList<QString> CameraDetector::getSupportedFormats(const QString& deviceId)
     // 设置过滤器图
     hr = pBuild->SetFiltergraph(pGraph);
     if (FAILED(hr)) {
-        LOG_WARN("Failed to set filter graph");
+        LOG_WARNING("Failed to set filter graph");
         pBuild->Release();
         pGraph->Release();
         pCap->Release();
@@ -858,12 +858,12 @@ QList<QString> CameraDetector::getSupportedFormats(const QString& deviceId)
                 delete[] pSCC;
             }
         } else {
-            LOG_WARN("Failed to get capabilities or unexpected capability size: {}", iSize);
+            LOG_WARNING("Failed to get capabilities or unexpected capability size: {}", iSize);
         }
 
         pSC->Release();
     } else {
-        LOG_WARN("Failed to get IAMStreamConfig interface or no video stream config available");
+        LOG_WARNING("Failed to get IAMStreamConfig interface or no video stream config available");
     }
 
     // 按照依赖关系的反向顺序释放COM对象

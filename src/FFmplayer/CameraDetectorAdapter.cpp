@@ -28,7 +28,7 @@ QList<QPair<int, int>> CameraDetectorAdapter::getSupportedResolutions(const QStr
     }
 
     if (cameraId.isEmpty()) {
-        LOG_WARN("Camera ID is empty");
+        LOG_WARNING("Camera ID is empty");
         return QList<QPair<int, int>>();
     }
 
@@ -47,7 +47,7 @@ QList<QPair<int, int>> CameraDetectorAdapter::getSupportedResolutions(const QStr
                 LOG_DEBUG("Adding resolution: {}x{}", width, height);
                 result.append(qMakePair(width, height));
             } else {
-                LOG_WARN("Invalid resolution: {}x{}, skipping", width, height);
+                LOG_WARNING("Invalid resolution: {}x{}, skipping", width, height);
             }
         }
     } catch (const std::exception& e) {
@@ -162,7 +162,7 @@ QStringList CameraDetectorAdapter::getCameraNames()
 void CameraDetectorAdapter::populateCameraComboBox(QComboBox *comboBox)
 {
     if (!comboBox) {
-        LOG_WARN("CameraDetectorAdapter::populateCameraComboBox - comboBox is null");
+        LOG_WARNING("CameraDetectorAdapter::populateCameraComboBox - comboBox is null");
         return;
     }
     
