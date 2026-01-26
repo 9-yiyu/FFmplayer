@@ -15,8 +15,17 @@ VideoOpenGLWidget::VideoOpenGLWidget(QWidget *parent)
         , VBO(0)
         , EBO(0)
         , textureInitialized(false)
+        , m_brightness(1.0f)
+        , m_contrast(1.0f)
+        , m_saturation(1.0f)
 {
-
+    // 设置窗口属性
+    setAttribute(Qt::WA_TranslucentBackground, false);
+    setAttribute(Qt::WA_AlwaysStackOnTop, false);
+    setAutoFillBackground(false);
+    
+    // 设置样式
+    setStyleSheet("VideoOpenGLWidget { background-color: #000000; border: 2px solid #333333; border-radius: 12px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); margin: 10px; } VideoOpenGLWidget:hover { border-color: #4A90E2; box-shadow: 0 12px 48px rgba(74, 144, 226, 0.4); }");
 }
 
 VideoOpenGLWidget::~VideoOpenGLWidget()
@@ -42,7 +51,7 @@ void VideoOpenGLWidget::initializeGL()
 {
     initializeOpenGLFunctions();
 
-    // 编译着色器程序
+    // 编译着色器程序，添加亮度、对比度、饱和度调整
     const char *vertexShaderSource = R"(
         #version 330 core
         layout (location = 0) in vec3 aPos;
@@ -64,10 +73,25 @@ void VideoOpenGLWidget::initializeGL()
         in vec2 TexCoord;
 
         uniform sampler2D ourTexture;
+        uniform float brightness;
+        uniform float contrast;
+        uniform float saturation;
 
         void main()
         {
-            FragColor = texture(ourTexture, TexCoord);
+            // 获取原始纹理颜色
+            vec4 color = texture(ourTexture, TexCoord);
+            
+            // 调整亮度和对比度
+            vec3 adjustedColor = color.rgb * brightness;
+            adjustedColor = (adjustedColor - 0.5) * contrast + 0.5;
+            
+            // 调整饱和度
+            float gray = dot(adjustedColor, vec3(0.299, 0.587, 0.114));
+            adjustedColor = mix(vec3(gray), adjustedColor, saturation);
+            
+            // 保持原始透明度
+            FragColor = vec4(adjustedColor, color.a);
         }
     )";
 
@@ -79,10 +103,10 @@ void VideoOpenGLWidget::initializeGL()
     // 设置顶点数据
     float vertices[] = {
             // positions          // texture coords
-            1.0f,  1.0f, 0.0f,   1.0f, 0.0f,   // top right -> 纹理底部
-            1.0f, -1.0f, 0.0f,   1.0f, 1.0f,   // bottom right -> 纹理顶部
-            -1.0f, -1.0f, 0.0f,   0.0f, 1.0f,   // bottom left -> 纹理顶部
-            -1.0f,  1.0f, 0.0f,   0.0f, 0.0f    // top left -> 纹理底部
+            1.0f,  1.0f, 0.0f,   0.0f, 0.0f,   // top right -> 纹理左下
+            1.0f, -1.0f, 0.0f,   0.0f, 1.0f,   // bottom right -> 纹理左上
+            -1.0f, -1.0f, 0.0f,   1.0f, 1.0f,   // bottom left -> 纹理右上
+            -1.0f,  1.0f, 0.0f,   1.0f, 0.0f    // top left -> 纹理右下
     };
     unsigned int indices[] = {
             0, 1, 3,   // first triangle
@@ -111,8 +135,13 @@ void VideoOpenGLWidget::initializeGL()
 
     glBindVertexArray(0);
 
+    // 启用深度测试和混合
     glEnable(GL_DEPTH_TEST);
-    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    
+    // 设置背景色为深灰色，增强视觉效果
+    glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
 }
 
 void VideoOpenGLWidget::resizeGL(int w, int h)
@@ -127,6 +156,11 @@ void VideoOpenGLWidget::paintGL()
     if (shaderProgram && texture && textureInitialized) {
         shaderProgram->bind();
         glBindVertexArray(VAO);
+        
+        // 设置着色器参数
+        shaderProgram->setUniformValue("brightness", m_brightness);
+        shaderProgram->setUniformValue("contrast", m_contrast);
+        shaderProgram->setUniformValue("saturation", m_saturation);
 
         texture->bind();
         glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
@@ -156,24 +190,40 @@ void VideoOpenGLWidget::updateFrame(const QImage& frame)
 
     // 创建或更新纹理
     if (!texture) {
-        texture = new QOpenGLTexture(image);
-        texture->setMinificationFilter(QOpenGLTexture::Linear);
-        texture->setMagnificationFilter(QOpenGLTexture::Linear);
-        texture->setWrapMode(QOpenGLTexture::ClampToEdge);
-        textureInitialized = true;
-    } else {
-        texture->destroy(); // 销毁旧纹理
+        texture = new QOpenGLTexture(QOpenGLTexture::Target2D);
         texture->create();
         texture->setSize(image.width(), image.height());
         texture->setFormat(QOpenGLTexture::RGBA8_UNorm);
-        texture->allocateStorage(QOpenGLTexture::RGBA, QOpenGLTexture::UInt8);
-        texture->setData(QOpenGLTexture::RGBA, QOpenGLTexture::UInt8, image.constBits());
-        texture->setMinificationFilter(QOpenGLTexture::Linear);
+        texture->allocateStorage();
+        texture->setMinificationFilter(QOpenGLTexture::LinearMipMapLinear);
         texture->setMagnificationFilter(QOpenGLTexture::Linear);
         texture->setWrapMode(QOpenGLTexture::ClampToEdge);
+        textureInitialized = true;
     }
+    
+    // 更新纹理数据
+    texture->setData(QOpenGLTexture::RGBA, QOpenGLTexture::UInt8, image.constBits());
+    texture->generateMipMaps();
 
     // 请求重绘
     update();
     doneCurrent();
+}
+
+void VideoOpenGLWidget::setBrightness(float brightness)
+{
+    m_brightness = brightness;
+    update();
+}
+
+void VideoOpenGLWidget::setContrast(float contrast)
+{
+    m_contrast = contrast;
+    update();
+}
+
+void VideoOpenGLWidget::setSaturation(float saturation)
+{
+    m_saturation = saturation;
+    update();
 }

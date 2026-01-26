@@ -58,9 +58,25 @@ void mainwindows::initLeftMenu() {
 }
 
 void mainwindows::initCentralWidget() {
+    QWidget* containerWidget = new QWidget(this);
+    QHBoxLayout* layout = new QHBoxLayout(containerWidget);
+    layout->setContentsMargins(10, 10, 10, 10); // 设置四周10px边距
+
     videoDisplay = new VideoOpenGLWidget(this);
     videoDisplay->setMinimumSize(800, 600);
-    addPageNode("FFmpeg主界面", videoDisplay, ElaIconType::House);
+
+    layout->addWidget(videoDisplay);
+    containerWidget->setLayout(layout);
+
+    // 设置圆角样式
+    containerWidget->setStyleSheet(
+            "QWidget {"
+            "    border-radius: 15px;"        // 设置圆角半径
+            "    border: 1px solid #444444;"  // 可选：添加边框
+            "}"
+    );
+
+    addPageNode("FFmpeg主界面", containerWidget, ElaIconType::House);
     LOG_INFO("initCentralWidgetSuccess");
 }
 

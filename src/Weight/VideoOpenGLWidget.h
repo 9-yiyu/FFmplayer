@@ -20,6 +20,9 @@ public:
 
 public slots:
     void updateFrame(const QImage& frame);
+    void setBrightness(float brightness);
+    void setContrast(float contrast);
+    void setSaturation(float saturation);
 
 protected:
     void initializeGL() override;
@@ -32,7 +35,11 @@ private:
     GLuint VAO, VBO, EBO;
     bool textureInitialized;
     QSize videoSize;
-
+    
+    // 美化效果参数
+    float m_brightness{1.0f};
+    float m_contrast{1.0f};
+    float m_saturation{1.0f};
 };
 
 
