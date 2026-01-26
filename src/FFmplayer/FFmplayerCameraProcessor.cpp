@@ -107,7 +107,9 @@ void FFmplayerCameraProcessor::paramsLoaded() {
         initialize();
     }
     
-    openCamera();
+    if(openCamera()) {
+        startCapture();
+    }
 }
 
 bool FFmplayerCameraProcessor::openCamera() {
@@ -128,9 +130,9 @@ bool FFmplayerCameraProcessor::openCamera() {
         Q_EMIT cameraOpened(false);
         return false;
     }
-    std::string deviceName ="video="+params.deviceName.toStdString();
+    std::string deviceId = "video=" + params.deviceId.toStdString();
     // 打开摄像头设备
-    if (avformat_open_input(&m_formatContext, deviceName.c_str(), inputFormat, nullptr) != 0) {
+    if (avformat_open_input(&m_formatContext, deviceId.c_str(), inputFormat, &options) != 0) {
         LOG_ERROR("Failed to open camera device: {}", params.deviceId.toStdString());
         av_dict_free(&options);
         Q_EMIT cameraOpened(false);

@@ -57,7 +57,7 @@ private :
         // FFmpeg resources
         AVFormatContext *m_formatContext;
         AVCodecContext *m_codecContext;
-        const AVCodec *m_codec;
+       const AVCodec *m_codec;
         int m_videoStreamIndex;
         SwsContext *m_swsContext;
         
