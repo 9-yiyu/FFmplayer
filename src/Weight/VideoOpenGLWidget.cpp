@@ -79,10 +79,10 @@ void VideoOpenGLWidget::initializeGL()
     // 设置顶点数据
     float vertices[] = {
             // positions          // texture coords
-            1.0f,  1.0f, 0.0f,   1.0f, 1.0f,   // top right
-            1.0f, -1.0f, 0.0f,   1.0f, 0.0f,   // bottom right
-            -1.0f, -1.0f, 0.0f,   0.0f, 0.0f,   // bottom left
-            -1.0f,  1.0f, 0.0f,   0.0f, 1.0f    // top left
+            1.0f,  1.0f, 0.0f,   1.0f, 0.0f,   // top right -> 纹理底部
+            1.0f, -1.0f, 0.0f,   1.0f, 1.0f,   // bottom right -> 纹理顶部
+            -1.0f, -1.0f, 0.0f,   0.0f, 1.0f,   // bottom left -> 纹理顶部
+            -1.0f,  1.0f, 0.0f,   0.0f, 0.0f    // top left -> 纹理底部
     };
     unsigned int indices[] = {
             0, 1, 3,   // first triangle

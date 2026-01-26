@@ -8,7 +8,7 @@
 #include <QMutexLocker>
 #include <QThread>
 
-FFmplayerCameraProcessor::FFmplayerCameraProcessor(QObject *parent) : QObject(parent) {
+FFmplayerCameraProcessor::FFmplayerCameraProcessor(QObject *parent) : QThread(parent) {
     m_iniyalized = false;
     m_formatContext = nullptr;
     m_codecContext = nullptr;
@@ -17,7 +17,6 @@ FFmplayerCameraProcessor::FFmplayerCameraProcessor(QObject *parent) : QObject(pa
     m_swsContext = nullptr;
     m_isRunning = false;
     m_isOpened = false;
-    m_workerThread = nullptr;
     
     initialize();
     initConnected();
@@ -130,10 +129,27 @@ bool FFmplayerCameraProcessor::openCamera() {
         Q_EMIT cameraOpened(false);
         return false;
     }
-    std::string deviceId = "video=" + params.deviceId.toStdString();
+    std::string deviceId;
+    if (!params.deviceName.isEmpty()) {
+        // 如果提供了设备名称，使用标准格式
+        deviceId = "video=" + params.deviceName.toStdString();
+    } else if (!params.deviceId.isEmpty()) {
+        // 如果只有设备ID，则直接使用
+        deviceId = params.deviceId.toStdString();
+    } else {
+        LOG_ERROR("No device name or ID provided");
+        av_dict_free(&options);
+        Q_EMIT cameraOpened(false);
+        return false;
+    }
+
     // 打开摄像头设备
-    if (avformat_open_input(&m_formatContext, deviceId.c_str(), inputFormat, &options) != 0) {
-        LOG_ERROR("Failed to open camera device: {}", params.deviceId.toStdString());
+    int result = avformat_open_input(&m_formatContext, deviceId.c_str(), inputFormat, nullptr);
+    if (result != 0) {
+        LOG_ERROR("Failed to open camera device: {} (result: {})", deviceId, result);
+        char errbuf[AV_ERROR_MAX_STRING_SIZE];
+        av_strerror(result, errbuf, AV_ERROR_MAX_STRING_SIZE);
+        LOG_ERROR("Error details: {}", errbuf);
         av_dict_free(&options);
         Q_EMIT cameraOpened(false);
         return false;
@@ -232,17 +248,8 @@ void FFmplayerCameraProcessor::startCapture() {
     
     m_isRunning = true;
     
-    // 创建工作线程
-    m_workerThread = new QThread();
-    
-    // 创建一个信号槽连接，用于在新线程中调用onCaptureFrame
-    connect(m_workerThread, &QThread::started, this, &FFmplayerCameraProcessor::onCaptureFrame);
-    
-    // 将当前对象移动到工作线程
-    this->moveToThread(m_workerThread);
-    
-    // 启动线程
-    m_workerThread->start();
+    // 启动线程，run函数将在新线程中执行
+    start();
     
     LOG_DEBUG("Capture started");
 }
@@ -258,15 +265,7 @@ void FFmplayerCameraProcessor::stopCapture() {
     m_isRunning = false;
     
     // 等待线程结束
-    if (m_workerThread) {
-        m_workerThread->quit();
-        m_workerThread->wait();
-        delete m_workerThread;
-        m_workerThread = nullptr;
-        
-        // 将对象移回主线程
-        this->moveToThread(QApplication::instance()->thread());
-    }
+    wait();
     
     LOG_DEBUG("Capture stopped");
 }
@@ -305,7 +304,8 @@ void FFmplayerCameraProcessor::closeCamera() {
     Q_EMIT cameraClosed();
 }
 
-void FFmplayerCameraProcessor::onCaptureFrame() {
+// 实现run函数，重写QThread的run方法
+void FFmplayerCameraProcessor::run() {
     AVPacket packet;
     AVFrame *frame = av_frame_alloc();
     AVFrame *rgbFrame = av_frame_alloc();

@@ -7,13 +7,12 @@
 #include "ElaWindow.h"
 #include "ElaMenu.h"
 #include "ElaText.h"
-#include "ElaWindow.h"
 #include "ElaTabWidget.h"
-#include "Weight/CentralWeiget.h"
+#include "Weight/VideoOpenGLWidget.h"
 #include "Weight/CentralDockWeiget.h"
 #include "ElaDockWidget.h"
-#include "../src/Base/BaseStructures.h"
-#include "../src/FFmplayer/FFmplayerManager.h"
+#include "Base/BaseStructures.h"
+#include "FFmplayer/FFmplayerManager.h"
 class mainwindows : public ElaWindow
 {
 public:
@@ -35,10 +34,11 @@ public:
 
     Q_SLOT void onShowCentralDockWidget();
     Q_SLOT void onstartCameraRequested(const CameraConfig& config);
+    Q_SLOT void onFrameReady(const QImage& image);
 
 private:
-    //界面中心显示区域
-    CentralWidget *centralWidget{nullptr};
+    //视频显示区域
+    VideoOpenGLWidget *videoDisplay{nullptr};
     QList<ElaDockWidget*> dockWidgets;
     ElaDockWidget* myCentralDockWidget{nullptr};  // 停靠控件
     CentralTabWidget *myCentralTabWidget{nullptr}; //控制设置停靠组件

@@ -7,7 +7,7 @@
 #include <QObject>
 #include <QMutex>
 #include "../Base/BaseStructures.h"
-
+#include <QThread>
 extern "C" {
 #include "libavformat/avformat.h"
 #include "libavcodec/avcodec.h"
@@ -19,7 +19,7 @@ extern "C" {
 #include "libswresample/swresample.h"
 }
 //该类为摄像头的核心管理类
-class FFmplayerCameraProcessor: public QObject {
+class FFmplayerCameraProcessor: public QThread {
     Q_OBJECT
     public:
         explicit FFmplayerCameraProcessor(QObject *parent = nullptr);
@@ -42,13 +42,12 @@ public:
         void cameraOpened(bool success);
         void cameraClosed();
         
-private slots:
-        void onCaptureFrame();
-
-        
 private:
         Q_SIGNAL void paramsStored();
         Q_SLOT void paramsLoaded();
+        
+        // 重写QThread的run函数
+        void run() override;
         
 private :
         CameraParams m_params;
@@ -57,7 +56,7 @@ private :
         // FFmpeg resources
         AVFormatContext *m_formatContext;
         AVCodecContext *m_codecContext;
-       const AVCodec *m_codec;
+        const AVCodec *m_codec;
         int m_videoStreamIndex;
         SwsContext *m_swsContext;
         
@@ -65,8 +64,6 @@ private :
         bool m_isRunning;
         bool m_isOpened;
         
-        // Threading
-        QThread *m_workerThread;
         QMutex m_mutex;
 };
 

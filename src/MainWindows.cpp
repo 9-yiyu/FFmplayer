@@ -58,8 +58,9 @@ void mainwindows::initLeftMenu() {
 }
 
 void mainwindows::initCentralWidget() {
-    centralWidget = new CentralWidget(this);
-    addPageNode("FFmpeg主界面", centralWidget, ElaIconType::House);
+    videoDisplay = new VideoOpenGLWidget(this);
+    videoDisplay->setMinimumSize(800, 600);
+    addPageNode("FFmpeg主界面", videoDisplay, ElaIconType::House);
     LOG_INFO("initCentralWidgetSuccess");
 }
 
@@ -106,6 +107,7 @@ void mainwindows::onShowCentralDockWidget() {
 void mainwindows::initConnections() {
     connect(myCentralTabWidget, &CentralTabWidget::startCameraRequested,
             this, &mainwindows::onstartCameraRequested);
+    connect(myFFmplayerManager, &FFmplayerManager::frameReady, this, &mainwindows::onFrameReady);
 }
 
 void mainwindows::onstartCameraRequested(const CameraConfig& config) {
@@ -118,4 +120,10 @@ void mainwindows::onstartCameraRequested(const CameraConfig& config) {
              config.pixelFormat.toStdString());
     myFFmplayerManager->processCameraStartParams(config);
 
+}
+
+void mainwindows::onFrameReady(const QImage &image) {
+    if (videoDisplay) {
+        videoDisplay->updateFrame(image);
+    }
 }
