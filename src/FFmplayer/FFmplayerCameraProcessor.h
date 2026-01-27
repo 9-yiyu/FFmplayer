@@ -26,7 +26,7 @@ class FFmplayerCameraProcessor: public QThread {
         ~FFmplayerCameraProcessor()override;
         void initialize();
         void initConnected();
-        AVDictionary* congigureFFmpegOaraneters(CameraParams params);
+        AVDictionary* configureFFmpegParameters(CameraParams params);
         
 public:
         void setCameraParams(const CameraParams& params);

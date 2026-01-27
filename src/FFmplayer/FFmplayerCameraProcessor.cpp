@@ -120,7 +120,7 @@ bool FFmplayerCameraProcessor::openCamera() {
     }
     
     CameraParams params = getCameraParams();
-    AVDictionary* options = congigureFFmpegOaraneters(params);
+    AVDictionary* options = configureFFmpegParameters(params);
     const AVInputFormat *inputFormat = av_find_input_format("dshow");
     
     if (!inputFormat) {
@@ -144,7 +144,7 @@ bool FFmplayerCameraProcessor::openCamera() {
     }
 
     // 打开摄像头设备
-    int result = avformat_open_input(&m_formatContext, deviceId.c_str(), inputFormat, nullptr);
+    int result = avformat_open_input(&m_formatContext, deviceId.c_str(), inputFormat, &options);
     if (result != 0) {
         LOG_ERROR("Failed to open camera device: {} (result: {})", deviceId, result);
         char errbuf[AV_ERROR_MAX_STRING_SIZE];
@@ -380,27 +380,47 @@ void FFmplayerCameraProcessor::run() {
     av_frame_free(&frame);
 }
 
-AVDictionary* FFmplayerCameraProcessor::congigureFFmpegOaraneters(CameraParams params) {
+AVDictionary* FFmplayerCameraProcessor::configureFFmpegParameters(CameraParams params) {
     AVDictionary* options = nullptr;
 
-    // 设置视频分辨率
-    char resolution[32];
-    snprintf(resolution, sizeof(resolution), "%dx%d", params.resolution.width(), params.resolution.height());
-    av_dict_set(&options, "video_size", resolution, 0);
+    // 对于 dshow 输入格式，我们需要小心设置参数
+    LOG_DEBUG("Configuring FFmpeg parameters");
 
-    // 设置帧率
-    char framerate[16];
-    snprintf(framerate, sizeof(framerate), "%d", params.frameRate);
-    av_dict_set(&options, "framerate", framerate, 0);
+    // 设置分辨率参数
+    if (params.resolution.isValid()) {
+        char resolution[32];
+        snprintf(resolution, sizeof(resolution), "%dx%d", params.resolution.width(), params.resolution.height());
+        int ret = av_dict_set(&options, "video_size", resolution, 0);
+        if (ret < 0) {
+            LOG_ERROR("set video size failed: {}", ret);
+            av_dict_free(&options);
+            return nullptr;
+        }
+        LOG_DEBUG("Set video_size: {}", resolution);
+    }
 
-    // 设置像素格式
-    av_dict_set(&options, "pixel_format", params.pixelFormat.toUtf8().constData(), 0);
+    // 使用 av_dict_set_int 设置帧率
+    if (params.frameRate > 0) {
+        int ret = av_dict_set_int(&options, "framerate", params.frameRate, 0);
+        if (ret < 0) {
+            LOG_ERROR("set frameRate failed: {}", ret);
+            av_dict_free(&options);
+            return nullptr;
+        }
+        LOG_INFO("Set video frameRate: {}", params.frameRate);
+    }
 
-    // 设置输入格式（如果需要）
-    av_dict_set(&options, "input_format", params.pixelFormat.toUtf8().constData(), 0);
-
-    LOG_DEBUG("FFmpeg parameters configured - Resolution: {}, Frame rate: {}, Pixel format: {}",
-              resolution, framerate, params.pixelFormat.toStdString());
+    // 设置输入格式
+    if (!params.pixelFormat.isEmpty()) {
+        const char* format = params.pixelFormat.toUtf8().constData();
+        int ret = av_dict_set(&options, "input_format", format, 0);
+        if (ret < 0) {
+            LOG_ERROR("set video format failed: {}", ret);
+            av_dict_free(&options);
+            return nullptr;
+        }
+        LOG_INFO("Set video format: {}", format);
+    }
 
     return options;
 }
