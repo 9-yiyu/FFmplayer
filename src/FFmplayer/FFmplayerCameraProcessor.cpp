@@ -59,6 +59,8 @@ void FFmplayerCameraProcessor::closeAllCameras() {
         m_isOpened = false;
         
         LOG_DEBUG("All cameras closed successfully");
+        // 发送一帧空的图像数据，确保最后的界面是没有图像数据的
+        Q_EMIT frameReady(QImage());
         Q_EMIT cameraClosed();
     } catch (const std::exception& e) {
         LOG_ERROR("Error closing all cameras: {}", e.what());
@@ -354,6 +356,8 @@ bool FFmplayerCameraProcessor::closeCamera(const QString& cameraId) {
         m_isOpened = false;
         
         LOG_DEBUG("Camera closed successfully: {}", cameraId.isEmpty() ? "(no ID specified)" : cameraId.toStdString());
+        // 发送一帧空的图像数据，确保最后的界面是没有图像数据的
+        Q_EMIT frameReady(QImage());
         Q_EMIT cameraClosed();
         return true;
     } catch (const std::exception& e) {
@@ -421,11 +425,12 @@ void FFmplayerCameraProcessor::run() {
                                 rgbFrame->linesize
                             );
                             
-                            // 创建QImage
+                            // 创建QImage并保存为最后一帧
                             QImage image(rgbFrame->data[0], width, height, rgbFrame->linesize[0], QImage::Format_RGB888);
+                            m_lastFrame = image.copy();
                             
                             // 发送信号，传递视频帧
-                            Q_EMIT frameReady(image.copy());
+                            Q_EMIT frameReady(m_lastFrame);
                         }
                     }
                 }
@@ -434,6 +439,11 @@ void FFmplayerCameraProcessor::run() {
             av_packet_unref(&packet);
         }
     }
+    
+
+
+        Q_EMIT frameReady(QImage());
+
     
     // 释放资源
     av_free(buffer);

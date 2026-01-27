@@ -8,6 +8,8 @@
 #include <QMutex>
 #include "../Base/BaseStructures.h"
 #include <QThread>
+#include <qimage.h>
+
 extern "C" {
 #include "libavformat/avformat.h"
 #include "libavcodec/avcodec.h"
@@ -64,6 +66,9 @@ private :
         // Camera state
         bool m_isRunning;
         bool m_isOpened;
+        
+        // 保存最后一帧的图像数据
+        QImage m_lastFrame;
         
         QMutex m_mutex;
 };

@@ -23,6 +23,7 @@ public slots:
     void setBrightness(float brightness);
     void setContrast(float contrast);
     void setSaturation(float saturation);
+    void resetVideoDisplay();
 
 protected:
     void initializeGL() override;

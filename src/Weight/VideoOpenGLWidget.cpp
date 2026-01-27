@@ -176,47 +176,53 @@ void VideoOpenGLWidget::paintGL()
 
 void VideoOpenGLWidget::updateFrame(const QImage& frame)
 {
-    if (frame.isNull()) {
-        return;
-    }
-
     makeCurrent();
 
-    // 转换图像格式为RGBA，这是OpenGL常用的格式
-    QImage image = frame.convertToFormat(QImage::Format_RGBA8888);
-
-    // 更新视频尺寸
-    videoSize = image.size();
-
-    // 创建或更新纹理
-    if (!texture || texture->width() != image.width() || texture->height() != image.height()) {
-        // 如果纹理存在但尺寸不匹配，删除旧纹理
+    if (frame.isNull()) {
+        // 如果接收到空图像，清理纹理资源，显示黑色背景
         if (texture) {
             delete texture;
             texture = nullptr;
+            textureInitialized = false;
+        }
+        // 重置视频尺寸
+        videoSize = QSize();
+    } else {
+        // 转换图像格式为RGBA，这是OpenGL常用的格式
+        QImage image = frame.convertToFormat(QImage::Format_RGBA8888);
+
+        // 更新视频尺寸
+        videoSize = image.size();
+
+        // 创建或更新纹理
+        if (!texture || texture->width() != image.width() || texture->height() != image.height()) {
+            // 如果纹理存在但尺寸不匹配，删除旧纹理
+            if (texture) {
+                delete texture;
+                texture = nullptr;
+            }
+            
+            // 创建新纹理
+            texture = new QOpenGLTexture(QOpenGLTexture::Target2D);
+            if (!texture->create()) {
+                qWarning() << "Failed to create texture";
+                doneCurrent();
+                return;
+            }
+            
+            texture->setSize(image.width(), image.height());
+            texture->setFormat(QOpenGLTexture::RGBA8_UNorm);
+            texture->allocateStorage();
+            texture->setMinificationFilter(QOpenGLTexture::LinearMipMapLinear);
+            texture->setMagnificationFilter(QOpenGLTexture::Linear);
+            texture->setWrapMode(QOpenGLTexture::ClampToEdge);
+            textureInitialized = true;
         }
         
-        // 创建新纹理
-        texture = new QOpenGLTexture(QOpenGLTexture::Target2D);
-        if (!texture->create()) {
-            qWarning() << "Failed to create texture";
-            doneCurrent();
-            return;
-        }
-        
-        texture->setSize(image.width(), image.height());
-        texture->setFormat(QOpenGLTexture::RGBA8_UNorm);
-        texture->allocateStorage();
-        texture->setMinificationFilter(QOpenGLTexture::LinearMipMapLinear);
-        texture->setMagnificationFilter(QOpenGLTexture::Linear);
-        texture->setWrapMode(QOpenGLTexture::ClampToEdge);
-        textureInitialized = true;
+        // 更新纹理数据
+        texture->setData(QOpenGLTexture::RGBA, QOpenGLTexture::UInt8, image.constBits());
+        texture->generateMipMaps();
     }
-    
-    // 更新纹理数据
-    texture->setData(QOpenGLTexture::RGBA, QOpenGLTexture::UInt8, image.constBits());
-    
-    texture->generateMipMaps();
 
     // 请求重绘
     update();
@@ -239,4 +245,24 @@ void VideoOpenGLWidget::setSaturation(float saturation)
 {
     m_saturation = saturation;
     update();
+}
+
+void VideoOpenGLWidget::resetVideoDisplay()
+{
+    makeCurrent();
+    
+    // 清理纹理资源
+    if (texture) {
+        delete texture;
+        texture = nullptr;
+        textureInitialized = false;
+    }
+    
+    // 重置视频尺寸
+    videoSize = QSize();
+    
+    // 请求重绘，显示黑色背景
+    update();
+    
+    doneCurrent();
 }
