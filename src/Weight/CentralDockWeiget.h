@@ -30,12 +30,12 @@ public:
     explicit CentralTabWidget(QWidget *parent = nullptr);
     ~CentralTabWidget() override;
 
-private slots:
-    void onStartCameraClicked(bool checked);
-    void onStartMicrophoneClicked(bool checked);
-    void onCurrentCameraChanged(int index);
-    void onCurrentMicrophoneChanged(int index);
-    void onCameraSelectionChanged();
+Q_SIGNALS:
+    void startCameraRequested(const CameraConfig& config);
+    void stopCameraRequested(const QString& cameraId);
+    void startMicrophoneRequested(const QString& microphoneId);
+    void stopMicrophoneRequested(const QString& microphoneId);
+
 private:
     void initUI();
     void initConnections();
@@ -43,11 +43,13 @@ private:
     void initializeComponents();
     void populateCameraComboFromAdapter();
     void updateCameraParameters();
-signals:
-    void startCameraRequested(const CameraConfig& config);
-    void stopCameraRequested(const QString& cameraId);
-    void startMicrophoneRequested(const QString& microphoneId);
-    void stopMicrophoneRequested(const QString& microphoneId);
+
+private Q_SLOTS:
+    void onStartCameraClicked(bool checked);
+    void onStartMicrophoneClicked(bool checked);
+    void onCurrentCameraChanged(int index);
+    void onCurrentMicrophoneChanged(int index);
+    void onCameraSelectionChanged();
 
 private:
     QVBoxLayout *mainLayout;
