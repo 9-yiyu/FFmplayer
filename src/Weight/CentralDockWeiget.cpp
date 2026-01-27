@@ -37,12 +37,13 @@ void CentralTabWidget::initializeComponents() {
     // 初始化所有组件
     cameraComboBox = new ElaComboBox();
     microphoneComboBox = new ElaComboBox();
-    startCameraBtn = new ElaPushButton();
-    startMicrophoneBtn = new ElaPushButton();
+    startCameraBtn = new ElaToggleButton();
+    startMicrophoneBtn = new ElaToggleButton();
     resolutionComboBox = new ElaComboBox();
     frameRateComboBox = new ElaComboBox();
     formatComboBox = new ElaComboBox();  // 初始化格式组合框
-
+    startCameraBtn->setIsToggled(false);
+    startMicrophoneBtn->setIsToggled(false);
     // 设置初始值
     startCameraBtn->setText("启动摄像头");
     startMicrophoneBtn->setText("启动麦克风");
@@ -148,194 +149,210 @@ void CentralTabWidget::createDeviceControls() {
     mainLayout->addStretch();
 }
 
-void CentralTabWidget::onStartCameraClicked()
+void CentralTabWidget::onStartCameraClicked(bool checked)
 {
-    // 检查摄像头是否已经启动
-    if (m_cameraStarted) {
-        // 停止摄像头
-        emit stopCameraRequested(m_currentCameraId);
-        
+    if (checked) {
+        // 启动摄像头逻辑
+        QString cameraId = cameraComboBox->currentData().toString();
+        QString resolution = resolutionComboBox->currentData().toString();
+        QString deviceName = cameraComboBox->currentText();
+        int frameRate = frameRateComboBox->currentData().toInt();
+
+        if (cameraId.isEmpty()) {
+            // 显示错误消息
+            currentCameraText->setText("错误: 请选择一个摄像头");
+            currentCameraText->setStyleSheet("color: #E74C3C; font-weight: 500;");
+
+            // 恢复按钮状态
+            startCameraBtn->setIsToggled(false);
+
+            // 延迟恢复默认样式
+            QTimer::singleShot(1000, [this]() {
+                currentCameraText->setText("当前摄像头: 未选择");
+                currentCameraText->setStyleSheet("color: #666666;");
+            });
+            return;
+        }
+
+        // 发射信号
+        CameraConfig config;
+        config.deviceName = deviceName;
+        config.cameraId = cameraId;
+        config.resolution = resolution;
+        config.frameRate = frameRate;
+        config.isActive = true;
+
+        emit startCameraRequested(config);
+
         // 更新状态管理
-        m_cameraStarted = false;
-        
-        // 显示停止消息
-        currentCameraText->setText("正在停止摄像头...");
-        currentCameraText->setStyleSheet("color: #F39C12; font-weight: 500;");
-        
+        m_cameraStarted = true;
+        m_currentCameraId = cameraId;
+
+        // 显示成功消息
+        currentCameraText->setText("正在启动摄像头...");
+        currentCameraText->setStyleSheet("color: #27AE60; font-weight: 500;");
+
         // 更新按钮文本
-        startCameraBtn->setText("启动摄像头");
+        startCameraBtn->setText("停止摄像头");
         startCameraBtn->setStyleSheet(R"(
-            ElaPushButton {
-                background-color: #4A90E2;
+            ElaToggleButton {
+                background-color: #E74C3C;
                 color: white;
                 border-radius: 6px;
                 padding: 0 16px;
             }
-            ElaPushButton:hover {
-                background-color: #357ABD;
+            ElaToggleButton:hover {
+                background-color: #C0392B;
             }
-            ElaPushButton:pressed {
-                background-color: #286090;
+            ElaToggleButton:pressed {
+                background-color: #A93226;
             }
         )");
-        
+
         // 延迟恢复默认样式
-        QTimer::singleShot(1000, [this]() {
-            QString cameraName = cameraComboBox->currentText();
-            currentCameraText->setText(QString("当前摄像头: %1 (已停止)").arg(cameraName));
-            currentCameraText->setStyleSheet("color: #95A5A6; font-weight: 500;");
+        QTimer::singleShot(1000, [this, deviceName]() {
+            currentCameraText->setText(QString("当前摄像头: %1 (运行中)").arg(deviceName));
+            currentCameraText->setStyleSheet("color: #27AE60; font-weight: 500;");
         });
-        return;
+    } else {
+        // 停止摄像头逻辑
+        if (m_cameraStarted) {
+            // 停止摄像头
+            emit stopCameraRequested(m_currentCameraId);
+
+            // 更新状态管理
+            m_cameraStarted = false;
+
+            // 显示停止消息
+            currentCameraText->setText("正在停止摄像头...");
+            currentCameraText->setStyleSheet("color: #F39C12; font-weight: 500;");
+
+            // 更新按钮文本
+            startCameraBtn->setText("启动摄像头");
+            startCameraBtn->setStyleSheet(R"(
+                ElaToggleButton {
+                    background-color: #4A90E2;
+                    color: white;
+                    border-radius: 6px;
+                    padding: 0 16px;
+                }
+                ElaToggleButton:hover {
+                    background-color: #357ABD;
+                }
+                ElaToggleButton:pressed {
+                    background-color: #286090;
+                }
+            )");
+
+            // 延迟恢复默认样式
+            QTimer::singleShot(1000, [this]() {
+                QString cameraName = cameraComboBox->currentText();
+                currentCameraText->setText(QString("当前摄像头: %1 (已停止)").arg(cameraName));
+                currentCameraText->setStyleSheet("color: #95A5A6; font-weight: 500;");
+            });
+        } else {
+            // 如果实际上没有启动，重新设置按钮为选中状态
+            startCameraBtn->setIsToggled(true);
+        }
     }
-    
-    QString cameraId = cameraComboBox->currentData().toString();
-    QString resolution = resolutionComboBox->currentData().toString();
-    QString deviceName= cameraComboBox->currentText();
-    int frameRate = frameRateComboBox->currentData().toInt();
-
-    if (cameraId.isEmpty()) {
-        // 显示错误消息
-        currentCameraText->setText("错误: 请选择一个摄像头");
-        currentCameraText->setStyleSheet("color: #E74C3C; font-weight: 500;");
-        
-        // 延迟恢复默认样式
-        QTimer::singleShot(1000, [this]() {
-            currentCameraText->setText("当前摄像头: 未选择");
-            currentCameraText->setStyleSheet("color: #666666;");
-        });
-        return;
-    }
-
-    // 发射信号
-    CameraConfig config;
-    config.deviceName = deviceName;
-    config.cameraId = cameraId;
-    config.resolution = resolution;
-    config.frameRate = frameRate;
-    config.isActive = true;
-
-    emit startCameraRequested(config);
-    
-    // 更新状态管理
-    m_cameraStarted = true;
-    m_currentCameraId = cameraId;
-    
-    // 显示成功消息
-    currentCameraText->setText("正在启动摄像头...");
-    currentCameraText->setStyleSheet("color: #27AE60; font-weight: 500;");
-    
-    // 更新按钮文本
-    startCameraBtn->setText("停止摄像头");
-    startCameraBtn->setStyleSheet(R"(
-        ElaPushButton {
-            background-color: #E74C3C;
-            color: white;
-            border-radius: 6px;
-            padding: 0 16px;
-        }
-        ElaPushButton:hover {
-            background-color: #C0392B;
-        }
-        ElaPushButton:pressed {
-            background-color: #A93226;
-        }
-    )");
-    
-    // 延迟恢复默认样式
-    QTimer::singleShot(1000, [this, deviceName]() {
-        currentCameraText->setText(QString("当前摄像头: %1 (运行中)").arg(deviceName));
-        currentCameraText->setStyleSheet("color: #27AE60; font-weight: 500;");
-    });
 }
 
-void CentralTabWidget::onStartMicrophoneClicked()
+void CentralTabWidget::onStartMicrophoneClicked(bool checked)
 {
-    // 检查麦克风是否已经启动
-    if (m_microphoneStarted) {
-        // 停止麦克风
-        emit stopMicrophoneRequested(m_currentMicrophoneId);
-        
+    if (checked) {
+        // 启动麦克风逻辑
+        QString selectedMicrophone = microphoneComboBox->currentData().toString();
+        QString microphoneName = microphoneComboBox->currentText();
+
+        if (selectedMicrophone.isEmpty()) {
+            // 显示错误消息
+            currentMicrophoneText->setText("错误: 请选择一个麦克风");
+            currentMicrophoneText->setStyleSheet("color: #E74C3C; font-weight: 500;");
+
+            // 恢复按钮状态
+            startMicrophoneBtn->setIsToggled(false);
+
+            // 延迟恢复默认样式
+            QTimer::singleShot(1000, [this]() {
+                currentMicrophoneText->setText("当前麦克风: 未选择");
+                currentMicrophoneText->setStyleSheet("color: #666666;");
+            });
+            return;
+        }
+
+        emit startMicrophoneRequested(selectedMicrophone);
+
         // 更新状态管理
-        m_microphoneStarted = false;
-        
-        // 显示停止消息
-        currentMicrophoneText->setText("正在停止麦克风...");
-        currentMicrophoneText->setStyleSheet("color: #F39C12; font-weight: 500;");
-        
+        m_microphoneStarted = true;
+        m_currentMicrophoneId = selectedMicrophone;
+
+        // 显示成功消息
+        currentMicrophoneText->setText("正在启动麦克风...");
+        currentMicrophoneText->setStyleSheet("color: #27AE60; font-weight: 500;");
+
         // 更新按钮文本
-        startMicrophoneBtn->setText("启动麦克风");
+        startMicrophoneBtn->setText("停止麦克风");
         startMicrophoneBtn->setStyleSheet(R"(
-            ElaPushButton {
-                background-color: #4A90E2;
+            ElaToggleButton {
+                background-color: #E74C3C;
                 color: white;
                 border-radius: 6px;
                 padding: 0 16px;
             }
-            ElaPushButton:hover {
-                background-color: #357ABD;
+            ElaToggleButton:hover {
+                background-color: #C0392B;
             }
-            ElaPushButton:pressed {
-                background-color: #286090;
+            ElaToggleButton:pressed {
+                background-color: #A93226;
             }
         )");
-        
+
         // 延迟恢复默认样式
-        QTimer::singleShot(1000, [this]() {
-            QString microphoneName = microphoneComboBox->currentText();
-            currentMicrophoneText->setText(QString("当前麦克风: %1 (已停止)").arg(microphoneName));
-            currentMicrophoneText->setStyleSheet("color: #95A5A6; font-weight: 500;");
+        QTimer::singleShot(1000, [this, microphoneName]() {
+            currentMicrophoneText->setText(QString("当前麦克风: %1 (运行中)").arg(microphoneName));
+            currentMicrophoneText->setStyleSheet("color: #27AE60; font-weight: 500;");
         });
-        return;
+    } else {
+        // 停止麦克风逻辑
+        if (m_microphoneStarted) {
+            // 停止麦克风
+            emit stopMicrophoneRequested(m_currentMicrophoneId);
+
+            // 更新状态管理
+            m_microphoneStarted = false;
+
+            // 显示停止消息
+            currentMicrophoneText->setText("正在停止麦克风...");
+            currentMicrophoneText->setStyleSheet("color: #F39C12; font-weight: 500;");
+
+            // 更新按钮文本
+            startMicrophoneBtn->setText("启动麦克风");
+            startMicrophoneBtn->setStyleSheet(R"(
+                ElaToggleButton {
+                    background-color: #4A90E2;
+                    color: white;
+                    border-radius: 6px;
+                    padding: 0 16px;
+                }
+                ElaToggleButton:hover {
+                    background-color: #357ABD;
+                }
+                ElaToggleButton:pressed {
+                    background-color: #286090;
+                }
+            )");
+
+            // 延迟恢复默认样式
+            QTimer::singleShot(1000, [this]() {
+                QString microphoneName = microphoneComboBox->currentText();
+                currentMicrophoneText->setText(QString("当前麦克风: %1 (已停止)").arg(microphoneName));
+                currentMicrophoneText->setStyleSheet("color: #95A5A6; font-weight: 500;");
+            });
+        } else {
+            // 如果实际上没有启动，重新设置按钮为选中状态
+            startMicrophoneBtn->setIsToggled(true);
+        }
     }
-    
-    QString selectedMicrophone = microphoneComboBox->currentData().toString();
-    QString microphoneName = microphoneComboBox->currentText();
-    
-    if (selectedMicrophone.isEmpty()) {
-        // 显示错误消息
-        currentMicrophoneText->setText("错误: 请选择一个麦克风");
-        currentMicrophoneText->setStyleSheet("color: #E74C3C; font-weight: 500;");
-        
-        // 延迟恢复默认样式
-        QTimer::singleShot(1000, [this]() {
-            currentMicrophoneText->setText("当前麦克风: 未选择");
-            currentMicrophoneText->setStyleSheet("color: #666666;");
-        });
-        return;
-    }
-    
-    emit startMicrophoneRequested(selectedMicrophone);
-    
-    // 更新状态管理
-    m_microphoneStarted = true;
-    m_currentMicrophoneId = selectedMicrophone;
-    
-    // 显示成功消息
-    currentMicrophoneText->setText("正在启动麦克风...");
-    currentMicrophoneText->setStyleSheet("color: #27AE60; font-weight: 500;");
-    
-    // 更新按钮文本
-    startMicrophoneBtn->setText("停止麦克风");
-    startMicrophoneBtn->setStyleSheet(R"(
-        ElaPushButton {
-            background-color: #E74C3C;
-            color: white;
-            border-radius: 6px;
-            padding: 0 16px;
-        }
-        ElaPushButton:hover {
-            background-color: #C0392B;
-        }
-        ElaPushButton:pressed {
-            background-color: #A93226;
-        }
-    )");
-    
-    // 延迟恢复默认样式
-    QTimer::singleShot(1000, [this, microphoneName]() {
-        currentMicrophoneText->setText(QString("当前麦克风: %1 (运行中)").arg(microphoneName));
-        currentMicrophoneText->setStyleSheet("color: #27AE60; font-weight: 500;");
-    });
 }
 
 void CentralTabWidget::onCurrentCameraChanged(int index)
@@ -404,8 +421,11 @@ void CentralTabWidget::onCurrentMicrophoneChanged(int index)
 
 void CentralTabWidget::initConnections()
 {
-    connect(startCameraBtn, &ElaPushButton::clicked, this, &CentralTabWidget::onStartCameraClicked);
-    connect(startMicrophoneBtn, &ElaPushButton::clicked, this, &CentralTabWidget::onStartMicrophoneClicked);
+    connect(startCameraBtn, &ElaToggleButton::toggled,
+            this, &CentralTabWidget::onStartCameraClicked);
+    connect(startMicrophoneBtn, &ElaToggleButton::toggled,
+            this, &CentralTabWidget::onStartMicrophoneClicked);
+
     connect(cameraComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &CentralTabWidget::onCurrentCameraChanged);
     connect(microphoneComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged),

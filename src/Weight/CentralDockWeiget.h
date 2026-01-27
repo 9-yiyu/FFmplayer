@@ -16,6 +16,7 @@
 #include "ElaIconButton.h"
 #include "ElaProgressBar.h"
 #include "ElaComboBox.h"
+#include "ElaToggleButton.h"
 #include "ElaText.h"
 #include "ElaWidget.h"
 #include "../Base/BaseStructures.h"
@@ -30,8 +31,8 @@ public:
     ~CentralTabWidget() override;
 
 private slots:
-    void onStartCameraClicked();
-    void onStartMicrophoneClicked();
+    void onStartCameraClicked(bool checked);
+    void onStartMicrophoneClicked(bool checked);
     void onCurrentCameraChanged(int index);
     void onCurrentMicrophoneChanged(int index);
     void onCameraSelectionChanged();
@@ -52,8 +53,8 @@ private:
     QVBoxLayout *mainLayout;
     CameraDetectorAdapter *m_cameraAdapter;  // 新增：摄像头适配器成员变量
     // 设备控制组件
-    ElaPushButton *startCameraBtn;
-    ElaPushButton *startMicrophoneBtn;
+    ElaToggleButton *startCameraBtn;
+    ElaToggleButton *startMicrophoneBtn;
     ElaComboBox *cameraComboBox;
     ElaComboBox *microphoneComboBox;
     ElaText *currentCameraText;
