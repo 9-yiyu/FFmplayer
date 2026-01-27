@@ -22,8 +22,10 @@ public:
     Q_SLOT void onframeReady(const QImage& image);
     Q_SIGNAL void frameReady(const QImage& image);
 
-// 启动摄像头
+    // 启动摄像头
     bool startCameraWithParams(const QString& logParams);
+    // 关闭摄像头
+    bool stopCamera(const QString& cameraId);
 private:
 
     // 创建处理器实例

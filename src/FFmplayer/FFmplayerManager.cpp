@@ -56,3 +56,8 @@ void FFmplayerManager::initconnected() {
 void FFmplayerManager::onframeReady(const QImage &image) {
     Q_EMIT frameReady(image);
 }
+
+bool FFmplayerManager::stopCamera(const QString& cameraId) {
+        processor->stopCapture();
+        return processor->closeCamera(cameraId);
+}

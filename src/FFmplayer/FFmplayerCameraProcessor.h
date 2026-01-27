@@ -35,7 +35,8 @@ public:
         bool openCamera();
         void startCapture();
         void stopCapture();
-        void closeCamera();
+        bool closeCamera(const QString& cameraId);
+        void closeAllCameras();
         
     signals:
         void frameReady(const QImage& image);

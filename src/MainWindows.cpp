@@ -123,7 +123,10 @@ void mainwindows::onShowCentralDockWidget() {
 void mainwindows::initConnections() {
     connect(myCentralTabWidget, &CentralTabWidget::startCameraRequested,
             this, &mainwindows::onstartCameraRequested);
-    connect(myFFmplayerManager, &FFmplayerManager::frameReady, this, &mainwindows::onFrameReady);
+    connect(myFFmplayerManager, &FFmplayerManager::frameReady,
+            this, &mainwindows::onFrameReady);
+    connect(myCentralTabWidget, &CentralTabWidget::stopCameraRequested,
+            this, &mainwindows::onstopCameraRequested);
 }
 
 void mainwindows::onstartCameraRequested(const CameraConfig& config) {
@@ -142,4 +145,8 @@ void mainwindows::onFrameReady(const QImage &image) {
     if (videoDisplay) {
         videoDisplay->updateFrame(image);
     }
+}
+
+void mainwindows::onstopCameraRequested(const QString& cameraId ){
+    myFFmplayerManager->stopCamera(cameraId);
 }

@@ -24,7 +24,47 @@ FFmplayerCameraProcessor::FFmplayerCameraProcessor(QObject *parent) : QThread(pa
 
 FFmplayerCameraProcessor::~FFmplayerCameraProcessor() {
     stopCapture();
-    closeCamera();
+    closeAllCameras();
+}
+
+void FFmplayerCameraProcessor::closeAllCameras() {
+    QMutexLocker locker(&m_mutex);
+    
+    if (!m_isOpened) {
+        LOG_DEBUG("No cameras to close");
+        return;
+    }
+    
+    try {
+        // 释放解码器
+        if (m_codecContext) {
+            avcodec_free_context(&m_codecContext);
+            m_codecContext = nullptr;
+        }
+        
+        // 释放格式上下文
+        if (m_formatContext) {
+            avformat_close_input(&m_formatContext);
+            m_formatContext = nullptr;
+        }
+        
+        // 释放sws上下文
+        if (m_swsContext) {
+            sws_freeContext(m_swsContext);
+            m_swsContext = nullptr;
+        }
+        
+        m_videoStreamIndex = -1;
+        m_codec = nullptr;
+        m_isOpened = false;
+        
+        LOG_DEBUG("All cameras closed successfully");
+        Q_EMIT cameraClosed();
+    } catch (const std::exception& e) {
+        LOG_ERROR("Error closing all cameras: {}", e.what());
+    } catch (...) {
+        LOG_ERROR("Unknown error closing all cameras");
+    }
 }
 
 void FFmplayerCameraProcessor::initialize() {
@@ -270,38 +310,55 @@ void FFmplayerCameraProcessor::stopCapture() {
     LOG_DEBUG("Capture stopped");
 }
 
-void FFmplayerCameraProcessor::closeCamera() {
+bool FFmplayerCameraProcessor::closeCamera(const QString& cameraId) {
     QMutexLocker locker(&m_mutex);
     
     if (!m_isOpened) {
-        return;
+        LOG_WARNING("Camera is not opened");
+        return true; // 已经关闭，视为成功
     }
     
-    // 释放解码器
-    if (m_codecContext) {
-        avcodec_close(m_codecContext);
-        avcodec_free_context(&m_codecContext);
-        m_codecContext = nullptr;
+    // 验证设备ID是否匹配
+    CameraParams params = getCameraParams();
+    if (!cameraId.isEmpty() && params.deviceId != cameraId && params.deviceName != cameraId) {
+        LOG_WARNING("Camera ID mismatch: requested to close '{}', but currently opened is '{}'", 
+                    cameraId.toStdString(), params.deviceId.toStdString());
+        return false;
     }
     
-    // 释放格式上下文
-    if (m_formatContext) {
-        avformat_close_input(&m_formatContext);
-        m_formatContext = nullptr;
+    try {
+        // 释放解码器
+        if (m_codecContext) {
+            avcodec_free_context(&m_codecContext);
+            m_codecContext = nullptr;
+        }
+        
+        // 释放格式上下文
+        if (m_formatContext) {
+            avformat_close_input(&m_formatContext);
+            m_formatContext = nullptr;
+        }
+        
+        // 释放sws上下文
+        if (m_swsContext) {
+            sws_freeContext(m_swsContext);
+            m_swsContext = nullptr;
+        }
+        
+        m_videoStreamIndex = -1;
+        m_codec = nullptr;
+        m_isOpened = false;
+        
+        LOG_DEBUG("Camera closed successfully: {}", cameraId.isEmpty() ? "(no ID specified)" : cameraId.toStdString());
+        Q_EMIT cameraClosed();
+        return true;
+    } catch (const std::exception& e) {
+        LOG_ERROR("Error closing camera: {}", e.what());
+        return false;
+    } catch (...) {
+        LOG_ERROR("Unknown error closing camera");
+        return false;
     }
-    
-    // 释放sws上下文
-    if (m_swsContext) {
-        sws_freeContext(m_swsContext);
-        m_swsContext = nullptr;
-    }
-    
-    m_videoStreamIndex = -1;
-    m_codec = nullptr;
-    m_isOpened = false;
-    
-    LOG_DEBUG("Camera closed");
-    Q_EMIT cameraClosed();
 }
 
 // 实现run函数，重写QThread的run方法

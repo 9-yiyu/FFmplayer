@@ -35,6 +35,7 @@ public:
     Q_SLOT void onShowCentralDockWidget();
     Q_SLOT void onstartCameraRequested(const CameraConfig& config);
     Q_SLOT void onFrameReady(const QImage& image);
+    Q_SLOT void onstopCameraRequested(const QString& cameraId);
 
 private:
     //视频显示区域
