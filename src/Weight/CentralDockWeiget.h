@@ -44,7 +44,9 @@ private:
     void updateCameraParameters();
 signals:
     void startCameraRequested(const CameraConfig& config);
+    void stopCameraRequested(const QString& cameraId);
     void startMicrophoneRequested(const QString& microphoneId);
+    void stopMicrophoneRequested(const QString& microphoneId);
 
 private:
     QVBoxLayout *mainLayout;
@@ -56,11 +58,17 @@ private:
     ElaComboBox *microphoneComboBox;
     ElaText *currentCameraText;
     ElaText *currentMicrophoneText;
-    ElaText *currentFrameRateText;
     ElaText *currentResolutionText;
+    ElaText *currentFrameRateText;
     ElaComboBox *resolutionComboBox;
     ElaComboBox *frameRateComboBox;
-    ElaComboBox *formatComboBox;  // 新增：格式选择组合框
+    ElaComboBox *formatComboBox;
+    
+    // 设备状态管理
+    bool m_cameraStarted{false};
+    bool m_microphoneStarted{false};
+    QString m_currentCameraId;
+    QString m_currentMicrophoneId;
 
 
 };
