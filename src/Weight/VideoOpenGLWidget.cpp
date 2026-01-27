@@ -189,9 +189,21 @@ void VideoOpenGLWidget::updateFrame(const QImage& frame)
     videoSize = image.size();
 
     // 创建或更新纹理
-    if (!texture) {
+    if (!texture || texture->width() != image.width() || texture->height() != image.height()) {
+        // 如果纹理存在但尺寸不匹配，删除旧纹理
+        if (texture) {
+            delete texture;
+            texture = nullptr;
+        }
+        
+        // 创建新纹理
         texture = new QOpenGLTexture(QOpenGLTexture::Target2D);
-        texture->create();
+        if (!texture->create()) {
+            qWarning() << "Failed to create texture";
+            doneCurrent();
+            return;
+        }
+        
         texture->setSize(image.width(), image.height());
         texture->setFormat(QOpenGLTexture::RGBA8_UNorm);
         texture->allocateStorage();
@@ -203,6 +215,7 @@ void VideoOpenGLWidget::updateFrame(const QImage& frame)
     
     // 更新纹理数据
     texture->setData(QOpenGLTexture::RGBA, QOpenGLTexture::UInt8, image.constBits());
+    
     texture->generateMipMaps();
 
     // 请求重绘

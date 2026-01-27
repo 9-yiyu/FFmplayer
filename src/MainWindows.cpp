@@ -143,7 +143,8 @@ void mainwindows::onstartCameraRequested(const CameraConfig& config) {
 
 void mainwindows::onFrameReady(const QImage &image) {
     if (videoDisplay) {
-        videoDisplay->updateFrame(image);
+        // 确保在主线程中更新视频帧
+        QMetaObject::invokeMethod(videoDisplay, "updateFrame", Qt::QueuedConnection, Q_ARG(QImage, image));
     }
 }
 

@@ -146,6 +146,10 @@ void FFmplayerCameraProcessor::paramsLoaded() {
         initialize();
     }
     
+    // 先停止捕获并关闭摄像头，然后重新打开
+    stopCapture();
+    closeCamera(params.deviceId);
+    
     if(openCamera()) {
         startCapture();
     }
