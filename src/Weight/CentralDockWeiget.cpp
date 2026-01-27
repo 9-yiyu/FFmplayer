@@ -437,6 +437,17 @@ void CentralTabWidget::populateCameraComboFromAdapter()
     if (m_cameraAdapter && cameraComboBox) {
         // 使用适配器的新功能填充摄像头组合框
         m_cameraAdapter->populateCameraComboBox(cameraComboBox);
+        
+        // 填充完成后，自动更新默认选中摄像头的参数
+        if (cameraComboBox->count() > 0) {
+            // 确保有选中项
+            if (cameraComboBox->currentIndex() < 0) {
+                cameraComboBox->setCurrentIndex(0);
+            }
+            // 手动更新参数
+            updateCameraParameters();
+            LOG_INFO("Auto-updated camera parameters for default selected camera");
+        }
     }
 }
 
