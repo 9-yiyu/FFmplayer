@@ -36,6 +36,7 @@ set(ELAWIDGETTOOLS_LIB_DIR ${CMAKE_CURRENT_SOURCE_DIR}/trd/ElaWidgetTools/lib)
 add_library(ElaWidgetTools STATIC IMPORTED
         src/FFmplayer/Camera.cpp
         src/Base/BaseStructures.h
+        src/Base/AudioBaseStructures.h
 )
 set_target_properties(ElaWidgetTools PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES ${ELAWIDGETTOOLS_INCLUDE_DIR}
@@ -80,18 +81,7 @@ file(GLOB_RECURSE SRC_SOURCES
 add_executable(FFmplayer main.cpp
         ${SRC_SOURCES}
         resource.qrc
-        src/FFmplayer/CameraDetectorAdapter.cpp
-        src/FFmplayer/CameraDetectorAdapter.h
-        src/FFmplayer/FFmplayerCameraProcessor.cpp
-        src/FFmplayer/FFmplayerCameraProcessor.h
-        src/FFmplayer/FFmplayerCameraParamManager.cpp
-        src/FFmplayer/FFmplayerCameraParamManager.h
-        src/FFmplayer/FFmplayerCameraEventManager.cpp
-        src/FFmplayer/FFmplayerCameraEventManager.h
-        src/FFmplayer/FFmplayerCameraErrorHandler.cpp
-        src/FFmplayer/FFmplayerCameraErrorHandler.h
-        src/FFmplayer/FFmplayerManager.cpp
-        src/FFmplayer/FFmplayerManager.h
+
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC
