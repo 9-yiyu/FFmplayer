@@ -18,6 +18,8 @@ CentralTabWidget::CentralTabWidget(QWidget *parent) {
 
     // 初始化摄像头适配器
     m_cameraAdapter = new CameraDetectorAdapter(this);
+    // 初始化音频设备适配器
+    m_audioAdapter = new AudioDetetorAdpter(this);
 
     // 初始化组件
     initializeComponents();
@@ -25,6 +27,8 @@ CentralTabWidget::CentralTabWidget(QWidget *parent) {
     // 从适配器获取摄像头列表并填充到组合框
 
     populateCameraComboFromAdapter();
+    // 从适配器获取音频设备列表并填充到组合框
+    populateAudioDeviceComboFromAdapter();
     initConnections();
 }
 
@@ -37,6 +41,8 @@ void CentralTabWidget::initializeComponents() {
     // 初始化所有组件
     cameraComboBox = new ElaComboBox();
     microphoneComboBox = new ElaComboBox();
+    audioOutputComboBox = new ElaComboBox();  // 初始化音频输出设备选择
+    volumeSlider = new ElaSlider();  // 初始化音量调节滑块
     startCameraBtn = new ElaToggleButton();
     startMicrophoneBtn = new ElaToggleButton();
     resolutionComboBox = new ElaComboBox();
@@ -48,10 +54,14 @@ void CentralTabWidget::initializeComponents() {
     startCameraBtn->setText("启动摄像头");
     startMicrophoneBtn->setText("启动麦克风");
 
-    // 麦克风选项
-    microphoneComboBox->addItem("默认麦克风", "default_mic");
-    microphoneComboBox->addItem("USB麦克风", "usb_mic");
-    microphoneComboBox->addItem("蓝牙麦克风", "bluetooth_mic");
+    // 音频输出设备选项
+    audioOutputComboBox->addItem("默认音频输出", "default_audio_output");
+
+    // 音量滑块设置
+    volumeSlider->setMinimum(0);
+    volumeSlider->setMaximum(100);
+    volumeSlider->setValue(50);  // 默认音量50%
+    volumeSlider->setOrientation(Qt::Horizontal);
 
     // 分辨率选项
     resolutionComboBox->addItem("640x480", "640x480");
@@ -136,14 +146,44 @@ void CentralTabWidget::createDeviceControls() {
     // 添加分割线
     mainLayout->addSpacing(10);
 
+    // 音频输出控制区域
+    // 音频输出设备选择行
+    QHBoxLayout *audioOutputLayout = new QHBoxLayout();
+    audioOutputLayout->setSpacing(10);
+    ElaText *audioOutputText = new ElaText();
+    audioOutputText->setText("音频输出:");
+    audioOutputText->setTextPixelSize(12);
+    audioOutputLayout->addWidget(audioOutputText);
+    audioOutputLayout->addWidget(audioOutputComboBox, 2);
+    mainLayout->addLayout(audioOutputLayout);
+
+    // 音量调节行
+    QHBoxLayout *volumeLayout = new QHBoxLayout();
+    volumeLayout->setSpacing(10);
+    ElaText *volumeText = new ElaText();
+    volumeText->setText("音量:");
+    volumeText->setTextPixelSize(12);
+    volumeLayout->addWidget(volumeText);
+    volumeLayout->addWidget(volumeSlider, 2);
+    mainLayout->addLayout(volumeLayout);
+
+    // 添加分割线
+    mainLayout->addSpacing(10);
+
     // 状态显示区域
     currentCameraText = new ElaText("当前摄像头: 未选择");
     currentMicrophoneText = new ElaText("当前麦克风: 未选择");
+    currentAudioOutputText = new ElaText("当前音频输出: 未选择");
+    currentVolumeText = new ElaText("音量: 50%");
     currentCameraText->setTextPixelSize(12);
     currentMicrophoneText->setTextPixelSize(12);
+    currentAudioOutputText->setTextPixelSize(12);
+    currentVolumeText->setTextPixelSize(12);
 
     mainLayout->addWidget(currentCameraText);
     mainLayout->addWidget(currentMicrophoneText);
+    mainLayout->addWidget(currentAudioOutputText);
+    mainLayout->addWidget(currentVolumeText);
 
     // 添加弹簧使组件集中在上方
     mainLayout->addStretch();
@@ -267,6 +307,24 @@ void CentralTabWidget::onStartMicrophoneClicked(bool checked)
         if (selectedMicrophone.isEmpty()) {
             // 显示错误消息
             currentMicrophoneText->setText("错误: 请选择一个麦克风");
+            currentMicrophoneText->setStyleSheet("color: #E74C3C; font-weight: 500;");
+
+            // 恢复按钮状态
+            startMicrophoneBtn->setIsToggled(false);
+
+            // 延迟恢复默认样式
+            QTimer::singleShot(1000, [this]() {
+                currentMicrophoneText->setText("当前麦克风: 未选择");
+                currentMicrophoneText->setStyleSheet("color: #666666;");
+            });
+            return;
+        }
+
+        // 获取设备详细信息
+        AudioDeviceInfo deviceInfo = m_audioAdapter->getDeviceInfoByName(microphoneName, true);
+        if (deviceInfo.deviceName.isEmpty()) {
+            // 显示错误消息
+            currentMicrophoneText->setText("错误: 无法获取设备信息");
             currentMicrophoneText->setStyleSheet("color: #E74C3C; font-weight: 500;");
 
             // 恢复按钮状态
@@ -430,6 +488,10 @@ void CentralTabWidget::initConnections()
             this, &CentralTabWidget::onCurrentCameraChanged);
     connect(microphoneComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &CentralTabWidget::onCurrentMicrophoneChanged);
+    connect(audioOutputComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &CentralTabWidget::onCurrentAudioOutputChanged);
+    connect(volumeSlider, &ElaSlider::valueChanged,
+            this, &CentralTabWidget::onVolumeChanged);
 }
 
 void CentralTabWidget::populateCameraComboFromAdapter()
@@ -572,4 +634,88 @@ void CentralTabWidget::updateCameraParameters()
 
 void CentralTabWidget::onCameraSelectionChanged() {
 
+}
+
+// 从音频设备适配器获取音频设备列表并填充到组合框
+void CentralTabWidget::populateAudioDeviceComboFromAdapter() {
+    if (m_audioAdapter) {
+        // 刷新音频设备列表
+        m_audioAdapter->refreshAudioDevices();
+        
+        // 填充音频输入（麦克风）设备列表
+        if (microphoneComboBox) {
+            QStringList audioInputDevices = m_audioAdapter->getAudioInputDeviceNames();
+            microphoneComboBox->clear();
+            
+            for (const QString& deviceName : audioInputDevices) {
+                QString devicePath = m_audioAdapter->getDevicePathByName(deviceName, true);
+                microphoneComboBox->addItem(deviceName, devicePath);
+            }
+            
+            // 填充完成后，自动更新默认选中麦克风设备的状态
+            if (microphoneComboBox->count() > 0) {
+                // 确保有选中项
+                if (microphoneComboBox->currentIndex() < 0) {
+                    microphoneComboBox->setCurrentIndex(0);
+                }
+                // 更新状态显示
+                QString microphoneName = microphoneComboBox->currentText();
+                currentMicrophoneText->setText(QString("当前麦克风: %1").arg(microphoneName));
+                LOG_INFO("Auto-updated microphone device for default selected device");
+            }
+        }
+        
+        // 填充音频输出设备列表
+        if (audioOutputComboBox) {
+            QStringList audioOutputDevices = m_audioAdapter->getAudioOutputDeviceNames();
+            audioOutputComboBox->clear();
+            
+            for (const QString& deviceName : audioOutputDevices) {
+                QString devicePath = m_audioAdapter->getDevicePathByName(deviceName, false);
+                audioOutputComboBox->addItem(deviceName, devicePath);
+            }
+            
+            // 填充完成后，自动更新默认选中音频输出设备的状态
+            if (audioOutputComboBox->count() > 0) {
+                // 确保有选中项
+                if (audioOutputComboBox->currentIndex() < 0) {
+                    audioOutputComboBox->setCurrentIndex(0);
+                }
+                // 更新状态显示
+                QString audioOutputName = audioOutputComboBox->currentText();
+                currentAudioOutputText->setText(QString("当前音频输出: %1").arg(audioOutputName));
+                LOG_INFO("Auto-updated audio output device for default selected device");
+            }
+        }
+    }
+}
+
+// 处理音频输出设备选择变化
+void CentralTabWidget::onCurrentAudioOutputChanged(int index) {
+    if (index < 0) return;
+    QString audioOutputName = audioOutputComboBox->itemText(index);
+    QString audioOutputPath = audioOutputComboBox->itemData(index).toString();
+    LOG_INFO("Selected audio output device: Name={}, Path={}", audioOutputName.toStdString(), audioOutputPath.toStdString());
+    
+    // 更新状态显示
+    currentAudioOutputText->setText(QString("当前音频输出: %1").arg(audioOutputName));
+    currentAudioOutputText->setStyleSheet("color: #4A90E2; font-weight: 500;");
+    
+    // 延迟恢复默认样式
+    QTimer::singleShot(500, [this]() {
+        currentAudioOutputText->setStyleSheet("color: #666666;");
+    });
+    
+    // 更新当前音频输出设备ID
+    m_currentAudioOutputId = audioOutputPath;
+}
+
+// 处理音量调节变化
+void CentralTabWidget::onVolumeChanged(int value) {
+    // 更新音量值
+    m_currentVolume = value;
+    
+    // 更新状态显示
+    currentVolumeText->setText(QString("音量: %1%").arg(value));
+    LOG_INFO("Volume changed to: {}%", value);
 }

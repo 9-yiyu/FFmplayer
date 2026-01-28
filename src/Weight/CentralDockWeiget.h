@@ -21,6 +21,7 @@
 #include "ElaWidget.h"
 #include "../Base/BaseStructures.h"
 #include "../FFmplayer/CameraDetectorAdapter.h"
+#include "../FFmplayer/AudioDetetorAdpter.h"
 
 class CentralTabWidget : public ElaWidget
 {
@@ -42,6 +43,7 @@ private:
     void createDeviceControls();
     void initializeComponents();
     void populateCameraComboFromAdapter();
+    void populateAudioDeviceComboFromAdapter();
     void updateCameraParameters();
 
 private Q_SLOTS:
@@ -50,17 +52,24 @@ private Q_SLOTS:
     void onCurrentCameraChanged(int index);
     void onCurrentMicrophoneChanged(int index);
     void onCameraSelectionChanged();
+    void onCurrentAudioOutputChanged(int index);  // 新增：音频输出设备选择变化
+    void onVolumeChanged(int value);  // 新增：音量调节变化
 
 private:
     QVBoxLayout *mainLayout;
     CameraDetectorAdapter *m_cameraAdapter;  // 新增：摄像头适配器成员变量
+    AudioDetetorAdpter *m_audioAdapter;  // 新增：音频设备适配器成员变量
     // 设备控制组件
     ElaToggleButton *startCameraBtn;
     ElaToggleButton *startMicrophoneBtn;
     ElaComboBox *cameraComboBox;
     ElaComboBox *microphoneComboBox;
+    ElaComboBox *audioOutputComboBox;  // 新增：音频输出设备选择
+    ElaSlider *volumeSlider;  // 新增：音量调节滑块
     ElaText *currentCameraText;
     ElaText *currentMicrophoneText;
+    ElaText *currentAudioOutputText;  // 新增：当前音频输出设备状态
+    ElaText *currentVolumeText;  // 新增：当前音量状态
     ElaText *currentResolutionText;
     ElaText *currentFrameRateText;
     ElaComboBox *resolutionComboBox;
@@ -72,6 +81,8 @@ private:
     bool m_microphoneStarted{false};
     QString m_currentCameraId;
     QString m_currentMicrophoneId;
+    QString m_currentAudioOutputId;  // 新增：当前音频输出设备ID
+    int m_currentVolume{50};  // 新增：当前音量值
 
 
 };
