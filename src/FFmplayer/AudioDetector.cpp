@@ -7,6 +7,7 @@
 #include <strmif.h>
 
 
+
 AudioDetector::AudioDetector() : m_comInitialized(false) {
     // 初始化COM库
     m_comInitialized = initializeCOM();

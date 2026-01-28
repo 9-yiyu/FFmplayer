@@ -81,6 +81,8 @@ file(GLOB_RECURSE SRC_SOURCES
 add_executable(FFmplayer main.cpp
         ${SRC_SOURCES}
         resource.qrc
+        src/FFmplayer/AudioDetetorAdpter.cpp
+        src/FFmplayer/AudioDetetorAdpter.h
 
 )
 
