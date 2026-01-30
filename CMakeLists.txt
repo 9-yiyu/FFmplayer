@@ -13,6 +13,7 @@ find_package(Qt6 COMPONENTS
         Core
         Gui
         Widgets
+        Multimedia
         OpenGLWidgets
         OpenGL
         REQUIRED)
@@ -81,8 +82,9 @@ file(GLOB_RECURSE SRC_SOURCES
 add_executable(FFmplayer main.cpp
         ${SRC_SOURCES}
         resource.qrc
-        src/FFmplayer/AudioDetetorAdpter.cpp
-        src/FFmplayer/AudioDetetorAdpter.h
+        src/FFmplayer/AudioDetectorAdpter.cpp
+        src/FFmplayer/AudioDetectorAdpter.h
+
 
 )
 
@@ -91,7 +93,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 )
 target_link_directories(${PROJECT_NAME} PUBLIC
         ${FFMPEG_LIBRARY_DIR})
-
+add_definitions(-DDIRECTSHOW_AVAILABLE)
 # 链接所有库
 target_link_libraries(FFmplayer
         Qt::Core
@@ -99,6 +101,7 @@ target_link_libraries(FFmplayer
         Qt::Widgets
         Qt::OpenGLWidgets
         Qt::OpenGL
+        Qt6::Multimedia
         spdlog
         tinyxml2
         ElaWidgetTools
@@ -117,3 +120,5 @@ target_link_libraries(FFmplayer
         uuid.lib        # UUID库
         setupapi.lib    # 设备安装API库
 )
+
+
