@@ -4,8 +4,6 @@
 
 #include "FFmplayerManager.h"
 #include"FFmplayerCameraParamManager.h"
-#include"FFmplayerCameraErrorHandler.h"
-#include"FFmplayerCameraEventManager.h"
 #include"FFmplayerCameraProcessor.h"
 #include "../Log/Log.h"
 
@@ -20,8 +18,7 @@ FFmplayerManager::FFmplayerManager() {
 FFmplayerManager::~FFmplayerManager() {
     delete processor;
     delete paramMgr;
-    delete eventMgr;
-    delete errorHandler;
+
 }
 
 bool FFmplayerManager::processCameraStartParams(const CameraConfig &logParams) {

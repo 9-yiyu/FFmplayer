@@ -6,8 +6,7 @@
 #define FFMPLAYER_FFMPLAYERMANAGER_H
 #include <QObject>
 #include"FFmplayerCameraParamManager.h"
-#include"FFmplayerCameraErrorHandler.h"
-#include"FFmplayerCameraEventManager.h"
+
 #include"FFmplayerCameraProcessor.h"
 
 class FFmplayerManager: public QObject {
@@ -33,12 +32,6 @@ private:
 
 // 创建参数管理器
     FFmplayerCameraParamManager* paramMgr;
-
-// 创建事件管理器
-    FFmplayerCameraEventManager* eventMgr;
-
-// 创建错误处理器
-    FFmplayerCameraErrorHandler* errorHandler ;
 
 };
 
