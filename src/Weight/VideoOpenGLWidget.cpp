@@ -25,7 +25,7 @@ VideoOpenGLWidget::VideoOpenGLWidget(QWidget *parent)
     setAutoFillBackground(false);
     
     // 设置样式
-    setStyleSheet("VideoOpenGLWidget { background-color: #000000; border: 2px solid #333333; border-radius: 12px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); margin: 10px; } VideoOpenGLWidget:hover { border-color: #4A90E2; box-shadow: 0 12px 48px rgba(74, 144, 226, 0.4); }");
+    setStyleSheet("VideoOpenGLWidget { background-color: #000000; border: 2px solid #333333; border-radius: 12px;margin: 10px; } VideoOpenGLWidget:hover { border-color: #4A90E2;}");
 }
 
 VideoOpenGLWidget::~VideoOpenGLWidget()

@@ -47,20 +47,19 @@ private:
     void populateCameraComboFromAdapter();
     void populateAudioComBoFromAdapter();
     void updateCameraParameters();
-    void updateAudioParameters();
-    void loadAudioConfig();
-    void saveAudioConfig();
+
+
 
 private Q_SLOTS:
     void onStartCameraClicked(bool checked);
     void onCurrentCameraChanged(int index);
     void onCameraSelectionChanged();
     void onCurrentAudioDeviceChanged(int index);
-    void onAudioParameterChanged();
+
 
 private:
     QVBoxLayout *mainLayout;
-    CameraDetectorAdapter *m_cameraAdapter;  // 摄像头适配器成员变量
+    CameraDetectorAdapter *m_cameraAdapter;
     AudioDetectorAdpter *m_audioAdapter;
     // 设备控制组件
     ElaToggleButton *startCameraBtn;
@@ -75,12 +74,7 @@ private:
     // 音频控制组件
     ElaComboBox *audioDeviceComboBox;
     ElaText *currentAudioDeviceText;
-    ElaText *currentSampleRateText;
-    ElaText *currentBitDepthText;
-    ElaText *currentChannelsText;
-    ElaComboBox *sampleRateComboBox;
-    ElaComboBox *bitDepthComboBox;
-    ElaComboBox *channelsComboBox;
+
     
     // 设备状态管理
     bool m_cameraStarted{false};
