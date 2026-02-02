@@ -40,13 +40,16 @@ void CentralTabWidget::initializeComponents() {
     // 初始化所有组件
     cameraComboBox = new ElaComboBox();
     startCameraBtn = new ElaToggleButton();
+    startAudioBtn = new ElaToggleButton();
     startRecordBtn= new ElaToggleButton();
     resolutionComboBox = new ElaComboBox();
     frameRateComboBox = new ElaComboBox();
     formatComboBox = new ElaComboBox();  // 初始化格式组合框
     startCameraBtn->setIsToggled(false);
+    startAudioBtn->setIsToggled(false);
     // 设置初始值
     startCameraBtn->setText("启动摄像头");
+    startAudioBtn->setText("启动音频");
 
     // 分辨率选项
     resolutionComboBox->addItem("640x480", "640x480");
@@ -178,13 +181,21 @@ void CentralTabWidget::createCombinedControls() {
 
     mainLayout->addSpacing(15);
 
-    QHBoxLayout *buttonLayout = new QHBoxLayout();
-    buttonLayout->setSpacing(10);
+    // 视频和音频开关按钮行
+    QHBoxLayout *deviceButtonLayout = new QHBoxLayout();
+    deviceButtonLayout->setSpacing(10);
     startCameraBtn->setStyleSheet("font-family: 'Microsoft YaHei';");
+    startAudioBtn->setStyleSheet("font-family: 'Microsoft YaHei';");
+    deviceButtonLayout->addWidget(startCameraBtn, 1);
+    deviceButtonLayout->addWidget(startAudioBtn, 1);
+    mainLayout->addLayout(deviceButtonLayout);
+
+    // 录制按钮行
+    QHBoxLayout *recordButtonLayout = new QHBoxLayout();
+    recordButtonLayout->setSpacing(10);
     startRecordBtn->setStyleSheet("font-family: 'Microsoft YaHei';");
-    buttonLayout->addWidget(startCameraBtn, 1);
-    buttonLayout->addWidget(startRecordBtn, 1);
-    mainLayout->addLayout(buttonLayout);
+    recordButtonLayout->addWidget(startRecordBtn, 1);
+    mainLayout->addLayout(recordButtonLayout);
 
     // 添加弹簧使组件集中在上方
     mainLayout->addStretch();
@@ -340,6 +351,8 @@ void CentralTabWidget::initConnections()
 {
     connect(startCameraBtn, &ElaToggleButton::toggled,
             this, &CentralTabWidget::onStartCameraClicked);
+    connect(startAudioBtn, &ElaToggleButton::toggled,
+            this, &CentralTabWidget::onStartAudioClicked);
 
     connect(cameraComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &CentralTabWidget::onCurrentCameraChanged);
@@ -347,6 +360,8 @@ void CentralTabWidget::initConnections()
     // 音频相关的信号和槽连接
     connect(audioDeviceComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &CentralTabWidget::onCurrentAudioDeviceChanged);
+    connect(startRecordBtn, &ElaToggleButton::toggled,
+            this, &CentralTabWidget::onStartRecordClicked);
 
 
 }
@@ -559,6 +574,111 @@ void CentralTabWidget::populateAudioComBoFromAdapter() {
             currentAudioDeviceText->setText("当前音频设备: 获取失败");
             currentAudioDeviceText->setStyleSheet("color: #E74C3C; font-weight: 500;");
         }
+    }
+}
+
+void CentralTabWidget::onStartAudioClicked(bool checked) {
+    if (checked) {
+        // 启动音频逻辑
+        QString audioDeviceId = audioDeviceComboBox->currentData().toString();
+        QString deviceName = audioDeviceComboBox->currentText();
+
+        if (audioDeviceId.isEmpty()) {
+            // 显示错误消息
+            currentAudioDeviceText->setText("错误: 请选择一个音频设备");
+            currentAudioDeviceText->setStyleSheet("color: #E74C3C; font-weight: 500;");
+
+            // 恢复按钮状态
+            startAudioBtn->setIsToggled(false);
+
+            // 延迟恢复默认样式
+            QTimer::singleShot(1000, [this]() {
+                currentAudioDeviceText->setText("当前音频设备: 未选择");
+                currentAudioDeviceText->setStyleSheet("font-family: 'Microsoft YaHei';");
+            });
+            return;
+        }
+
+        // 发射信号
+        emit startAudioRequested(audioDeviceId);
+
+        // 更新状态管理
+        m_audioStarted = true;
+        m_currentAudioDeviceId = audioDeviceId;
+
+        // 显示成功消息
+        currentAudioDeviceText->setText("正在启动音频...");
+        currentAudioDeviceText->setStyleSheet("color: #27AE60; font-weight: 500;");
+
+        // 更新按钮文本
+        startAudioBtn->setText("停止音频");
+        startAudioBtn->setStyleSheet(R"(
+            ElaToggleButton {
+                background-color: #E74C3C;
+                color: white;
+                border-radius: 6px;
+                padding: 0 16px;
+            }
+            ElaToggleButton:hover {
+                background-color: #C0392B;
+            }
+            ElaToggleButton:pressed {
+                background-color: #A93226;
+            }
+        )");
+
+        // 延迟恢复默认样式
+        QTimer::singleShot(1000, [this, deviceName]() {
+            currentAudioDeviceText->setText(QString("当前音频设备: %1 (运行中)").arg(deviceName));
+            currentAudioDeviceText->setStyleSheet("color: #27AE60; font-weight: 500;");
+        });
+    } else {
+        // 停止音频逻辑
+        if (m_audioStarted) {
+            // 停止音频
+            emit stopAudioRequested(m_currentAudioDeviceId);
+
+            // 更新状态管理
+            m_audioStarted = false;
+
+            // 显示停止消息
+            currentAudioDeviceText->setText("正在停止音频...");
+            currentAudioDeviceText->setStyleSheet("color: #F39C12; font-weight: 500;");
+
+            // 更新按钮文本
+            startAudioBtn->setText("启动音频");
+            startAudioBtn->setStyleSheet(R"(
+                ElaToggleButton {
+                    background-color: #4A90E2;
+                    color: white;
+                    border-radius: 6px;
+                    padding: 0 16px;
+                }
+                ElaToggleButton:hover {
+                    background-color: #357ABD;
+                }
+                ElaToggleButton:pressed {
+                    background-color: #286090;
+                }
+            )");
+
+            // 延迟恢复默认样式
+            QTimer::singleShot(1000, [this]() {
+                QString deviceName = audioDeviceComboBox->currentText();
+                currentAudioDeviceText->setText(QString("当前音频设备: %1 (已停止)").arg(deviceName));
+                currentAudioDeviceText->setStyleSheet("color: #95A5A6; font-weight: 500;");
+            });
+        } else {
+            // 如果实际上没有启动，重新设置按钮为选中状态
+            startAudioBtn->setIsToggled(true);
+        }
+    }
+}
+
+void CentralTabWidget::onStartRecordClicked(bool checked) {
+    if(checked)
+    {
+
     }
 }
 

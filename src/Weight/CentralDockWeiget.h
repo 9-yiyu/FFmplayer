@@ -35,6 +35,8 @@ public:
 Q_SIGNALS:
     void startCameraRequested(const CameraConfig& config);
     void stopCameraRequested(const QString& cameraId);
+    void startAudioRequested(const QString& audioDeviceId);
+    void stopAudioRequested(const QString& audioDeviceId);
 
 
 private:
@@ -50,9 +52,11 @@ private:
 
 private Q_SLOTS:
     void onStartCameraClicked(bool checked);
+    void onStartAudioClicked(bool checked);
     void onCurrentCameraChanged(int index);
     void onCameraSelectionChanged();
     void onCurrentAudioDeviceChanged(int index);
+    void onStartRecordClicked(bool checked);
 
 
 private:
@@ -61,6 +65,7 @@ private:
     AudioDetectorAdpter *m_audioAdapter;
     // 设备控制组件
     ElaToggleButton *startCameraBtn;
+    ElaToggleButton *startAudioBtn;
     ElaToggleButton *startRecordBtn;
     ElaComboBox *cameraComboBox;
     ElaText *currentCameraText;
@@ -78,6 +83,7 @@ private:
     
     // 设备状态管理
     bool m_cameraStarted{false};
+    bool m_audioStarted{false};
     QString m_currentCameraId;
     QString m_currentAudioDeviceId;
 
