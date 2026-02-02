@@ -35,14 +35,12 @@ public:
 Q_SIGNALS:
     void startCameraRequested(const CameraConfig& config);
     void stopCameraRequested(const QString& cameraId);
-    void audioDeviceSelected(const QString& deviceId);
-    void audioParametersUpdated(const AudioParameters& params);
+
 
 private:
     void initUI();
     void initConnections();
-    void createDeviceControls();
-    void createAudioControls();
+    void createCombinedControls();
     void initializeComponents();
     void populateCameraComboFromAdapter();
     void populateAudioComBoFromAdapter();
@@ -63,6 +61,7 @@ private:
     AudioDetectorAdpter *m_audioAdapter;
     // 设备控制组件
     ElaToggleButton *startCameraBtn;
+    ElaToggleButton *startRecordBtn;
     ElaComboBox *cameraComboBox;
     ElaText *currentCameraText;
     ElaText *currentResolutionText;
@@ -70,6 +69,7 @@ private:
     ElaComboBox *resolutionComboBox;
     ElaComboBox *frameRateComboBox;
     ElaComboBox *formatComboBox;
+
     
     // 音频控制组件
     ElaComboBox *audioDeviceComboBox;

@@ -40,6 +40,7 @@ void CentralTabWidget::initializeComponents() {
     // 初始化所有组件
     cameraComboBox = new ElaComboBox();
     startCameraBtn = new ElaToggleButton();
+    startRecordBtn= new ElaToggleButton();
     resolutionComboBox = new ElaComboBox();
     frameRateComboBox = new ElaComboBox();
     formatComboBox = new ElaComboBox();  // 初始化格式组合框
@@ -65,7 +66,9 @@ void CentralTabWidget::initializeComponents() {
     currentAudioDeviceText = new ElaText(); // 添加这行代码
     currentAudioDeviceText->setText("当前音频设备: 未选择");
     currentAudioDeviceText->setTextPixelSize(12);
-
+    //初始化录制按钮
+    startRecordBtn->setIsToggled(false);
+    startRecordBtn->setText("开始录制");
     // 设置初始值
     currentAudioDeviceText->setText("当前音频设备: 未选择");
     currentAudioDeviceText->setTextPixelSize(12);
@@ -79,8 +82,68 @@ void CentralTabWidget::initUI()
     mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(10, 10, 10, 10);
 
-    // 直接创建设备控制面板
-    createDeviceControls();
+    // 创建整合的控制面板
+    createCombinedControls();
+
+}
+
+void CentralTabWidget::createCombinedControls() {
+    // 视频设置标题
+    ElaText *videoTitleText = new ElaText();
+    videoTitleText->setText("视频设置");
+    videoTitleText->setTextPixelSize(14);
+    videoTitleText->setStyleSheet("font-weight: 600;");
+    mainLayout->addWidget(videoTitleText);
+
+    mainLayout->addSpacing(10);
+
+    // 摄像头选择行
+    QHBoxLayout *cameraSelectLayout = new QHBoxLayout();
+    cameraSelectLayout->setSpacing(10);
+    ElaText *cameraText = new ElaText();
+    cameraText->setText("摄像头:");
+    cameraText->setTextPixelSize(12);
+    cameraText->setStyleSheet("font-family: 'Microsoft YaHei';");
+    cameraSelectLayout->addWidget(cameraText);
+    cameraSelectLayout->addWidget(cameraComboBox, 2);
+    mainLayout->addLayout(cameraSelectLayout);
+
+    QHBoxLayout *resolutionLayout = new QHBoxLayout();
+    resolutionLayout->setSpacing(10);
+    currentResolutionText = new ElaText();
+    currentResolutionText->setText("分辨率:");
+    currentResolutionText->setTextPixelSize(12);
+    currentResolutionText->setStyleSheet("font-family: 'Microsoft YaHei';");
+    resolutionLayout->addWidget(currentResolutionText);
+    resolutionLayout->addWidget(resolutionComboBox, 2);
+    mainLayout->addLayout(resolutionLayout);
+
+    QHBoxLayout *frameRateLayout = new QHBoxLayout();
+    frameRateLayout->setSpacing(10);
+    currentFrameRateText = new ElaText();
+    currentFrameRateText->setText("帧率:  ");
+    currentFrameRateText->setTextPixelSize(12);
+    currentFrameRateText->setStyleSheet("font-family: 'Microsoft YaHei';");
+    frameRateLayout->addWidget(currentFrameRateText);
+    frameRateLayout->addWidget(frameRateComboBox, 2);
+    mainLayout->addLayout(frameRateLayout);
+
+    QHBoxLayout *formatLayout = new QHBoxLayout();
+    formatLayout->setSpacing(10);
+    ElaText *formatText = new ElaText();
+    formatText->setText("格式:");
+    formatText->setTextPixelSize(12);
+    formatText->setStyleSheet("font-family: 'Microsoft YaHei';");
+    formatLayout->addWidget(formatText);
+    formatLayout->addWidget(formatComboBox, 2);
+    mainLayout->addLayout(formatLayout);
+
+    mainLayout->addSpacing(10);
+
+    currentCameraText = new ElaText("当前摄像头: 未选择");
+    currentCameraText->setTextPixelSize(12);
+    currentCameraText->setStyleSheet("font-family: 'Microsoft YaHei';");
+    mainLayout->addWidget(currentCameraText);
 
     // 添加分割线
     ElaWidget *separator = new ElaWidget();
@@ -88,89 +151,40 @@ void CentralTabWidget::initUI()
     separator->setStyleSheet("background-color: #E0E0E0;");
     mainLayout->addWidget(separator);
 
-    // 创建音频控制面板
-    createAudioControls();
-}
+    // 音频设置
 
-void CentralTabWidget::createDeviceControls() {
-    // 摄像头选择行
-    QHBoxLayout *cameraSelectLayout = new QHBoxLayout();
-    cameraSelectLayout->setSpacing(10);
-    ElaText *cameraText = new ElaText();
-    cameraText->setText("摄像头:");
-    cameraText->setTextPixelSize(12);
-    cameraSelectLayout->addWidget(cameraText);
-    cameraSelectLayout->addWidget(cameraComboBox, 2);
-    cameraSelectLayout->addWidget(startCameraBtn, 1);
-    mainLayout->addLayout(cameraSelectLayout);
-
-    // 分辨率设置行
-    QHBoxLayout *resolutionLayout = new QHBoxLayout();
-    resolutionLayout->setSpacing(10);
-    currentResolutionText = new ElaText();
-    currentResolutionText->setText("分辨率:");
-    currentResolutionText->setTextPixelSize(12);
-    resolutionLayout->addWidget(currentResolutionText);
-    resolutionLayout->addWidget(resolutionComboBox, 2);
-    mainLayout->addLayout(resolutionLayout);
-
-    // 帧率设置行
-    QHBoxLayout *frameRateLayout = new QHBoxLayout();
-    frameRateLayout->setSpacing(10);
-    currentFrameRateText = new ElaText();
-    currentFrameRateText->setText("帧率:  ");
-    currentFrameRateText->setTextPixelSize(12);
-    frameRateLayout->addWidget(currentFrameRateText);
-    frameRateLayout->addWidget(frameRateComboBox, 2);
-    mainLayout->addLayout(frameRateLayout);
-
-    // 格式设置行
-    QHBoxLayout *formatLayout = new QHBoxLayout();
-    formatLayout->setSpacing(10);
-    ElaText *formatText = new ElaText();
-    formatText->setText("格式:");
-    formatText->setTextPixelSize(12);
-    formatLayout->addWidget(formatText);
-    formatLayout->addWidget(formatComboBox, 2);
-    mainLayout->addLayout(formatLayout);
-
-    // 添加分割线
-    mainLayout->addSpacing(10);
-
-    // 状态显示区域
-    currentCameraText = new ElaText("当前摄像头: 未选择");
-    currentCameraText->setTextPixelSize(12);
-
-    mainLayout->addWidget(currentCameraText);
-}
-
-void CentralTabWidget::createAudioControls() {
-    // 添加标题
     ElaText *audioTitleText = new ElaText();
     audioTitleText->setText("音频设置");
     audioTitleText->setTextPixelSize(14);
-    audioTitleText->setStyleSheet("font-weight: 600;");
+    audioTitleText->setStyleSheet("font-weight: 600; font-family: 'Microsoft YaHei';");
     mainLayout->addWidget(audioTitleText);
 
-    // 添加间距
     mainLayout->addSpacing(10);
 
-    // 音频设备选择行
     QHBoxLayout *audioDeviceLayout = new QHBoxLayout();
     audioDeviceLayout->setSpacing(10);
     ElaText *audioDeviceText = new ElaText();
-    audioDeviceText->setText("音频设备:");
+    audioDeviceText->setText("音频: ");
     audioDeviceText->setTextPixelSize(12);
+    audioDeviceText->setStyleSheet("font-family: 'Microsoft YaHei';");
     audioDeviceLayout->addWidget(audioDeviceText);
     audioDeviceLayout->addWidget(audioDeviceComboBox, 2);
     mainLayout->addLayout(audioDeviceLayout);
 
-
-    // 添加分割线
     mainLayout->addSpacing(10);
 
-    // 音频状态显示区域
+    currentAudioDeviceText->setStyleSheet("font-family: 'Microsoft YaHei';");
     mainLayout->addWidget(currentAudioDeviceText);
+
+    mainLayout->addSpacing(15);
+
+    QHBoxLayout *buttonLayout = new QHBoxLayout();
+    buttonLayout->setSpacing(10);
+    startCameraBtn->setStyleSheet("font-family: 'Microsoft YaHei';");
+    startRecordBtn->setStyleSheet("font-family: 'Microsoft YaHei';");
+    buttonLayout->addWidget(startCameraBtn, 1);
+    buttonLayout->addWidget(startRecordBtn, 1);
+    mainLayout->addLayout(buttonLayout);
 
     // 添加弹簧使组件集中在上方
     mainLayout->addStretch();
@@ -501,8 +515,6 @@ void CentralTabWidget::onCurrentAudioDeviceChanged(int index) {
         currentAudioDeviceText->setStyleSheet("color: #666666;");
     });
 
-    // 发射音频设备选择信号
-    emit audioDeviceSelected(deviceId);
     LOG_INFO("Emitted audio device selected signal with ID: {}", deviceId.toStdString());
 }
 
