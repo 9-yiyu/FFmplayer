@@ -85,6 +85,8 @@ add_executable(FFmplayer main.cpp
         src/FFmplayer/AudioDetectorAdpter.cpp
         src/FFmplayer/AudioDetectorAdpter.h
         src/FFmplayer/FFmpegRecord.h
+        src/FFmplayer/FFmplayerAudioProcessor.cpp
+        src/FFmplayer/FFmplayerAudioProcessor.h
 
 
 )

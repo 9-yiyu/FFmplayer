@@ -370,31 +370,49 @@ void CentralTabWidget::onCurrentCameraChanged(int index)
     QString cameraId = cameraComboBox->itemData(index).toString();
     LOG_INFO("Selected camera: Name={}, ID={}", cameraName.toStdString(), cameraId.toStdString());
     
+    // 先更新摄像头参数，确保获取到新摄像头的支持参数
+    updateCameraParameters();
+    
     // 检查摄像头是否正在运行
     if (m_cameraStarted) {
-        // 如果正在运行，提示用户需要先停止
-        currentCameraText->setText("错误: 请先停止当前运行的摄像头");
-        currentCameraText->setStyleSheet("color: #E74C3C; font-weight: 500;");
+        // 如果正在运行，自动切换摄像头
+        currentCameraText->setText("正在切换摄像头...");
+        currentCameraText->setStyleSheet("color: #F39C12; font-weight: 500;");
+        
+        // 停止当前摄像头
+        emit stopCameraRequested(m_currentCameraId);
+        
+        // 启动新摄像头（使用更新后的参数）
+        QString resolution = resolutionComboBox->currentData().toString();
+        int frameRate = frameRateComboBox->currentData().toInt();
+        
+        CameraConfig config;
+        config.deviceName = cameraName;
+        config.cameraId = cameraId;
+        config.resolution = resolution;
+        config.frameRate = frameRate;
+        config.isActive = true;
+        
+        emit startCameraRequested(config);
+        
+        // 更新状态管理
+        m_currentCameraId = cameraId;
         
         // 延迟恢复默认样式
-        QTimer::singleShot(1000, [this]() {
-            QString currentCameraName = cameraComboBox->currentText();
-            currentCameraText->setText(QString("当前摄像头: %1 (运行中)").arg(currentCameraName));
+        QTimer::singleShot(1000, [this, cameraName]() {
+            currentCameraText->setText(QString("当前摄像头: %1 (运行中)").arg(cameraName));
             currentCameraText->setStyleSheet("color: #27AE60; font-weight: 500;");
         });
-        return;
+    } else {
+        // 更新状态显示
+        currentCameraText->setText(QString("当前摄像头: %1").arg(cameraName));
+        currentCameraText->setStyleSheet("color: #4A90E2; font-weight: 500;");
+        
+        // 延迟恢复默认样式
+        QTimer::singleShot(500, [this]() {
+            currentCameraText->setStyleSheet("color: #666666;");
+        });
     }
-    
-    // 更新状态显示
-    currentCameraText->setText(QString("当前摄像头: %1").arg(cameraName));
-    currentCameraText->setStyleSheet("color: #4A90E2; font-weight: 500;");
-    
-    // 延迟恢复默认样式
-    QTimer::singleShot(500, [this]() {
-        currentCameraText->setStyleSheet("color: #666666;");
-    });
-
-   updateCameraParameters();
 }
 
 
