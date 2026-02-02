@@ -6,9 +6,14 @@
 #define FFMPLAYER_AUDIOINPUTDETECTOR_H
 #include <QObject>
 #include <QStringList>
-#include <QMediaDevices>
-#include <QAudioFormat>
 #include "../Base/AudioBaseStructures.h"
+#include <windows.h>
+#include <mmdeviceapi.h>
+#include <endpointvolume.h>
+#include <functiondiscoverykeys_devpkey.h>
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "uuid.lib")
+
 
 class AudioinputDetector:public QObject {
 public:

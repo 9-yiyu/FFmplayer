@@ -18,3 +18,8 @@ QStringList AudioDetectorAdpter::getAudioInputDevices() {
     // 调用 AudioinputDetector 的方法并返回结果
     return m_detector->getAudioInputDevices();
 }
+
+QList<AudioDeviceInfo> AudioDetectorAdpter::getAudioInputDeviceInfo() {
+    // 调用 AudioinputDetector 的方法并返回结果
+    return m_detector->getAudioInputDeviceInfo();
+}

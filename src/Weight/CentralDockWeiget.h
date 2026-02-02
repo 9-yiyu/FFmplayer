@@ -35,7 +35,7 @@ public:
 Q_SIGNALS:
     void startCameraRequested(const CameraConfig& config);
     void stopCameraRequested(const QString& cameraId);
-    void startAudioRequested(const QString& audioDeviceId);
+    void startAudioRequested(const QString& audioDeviceId, const AudioParameters& parameters);
     void stopAudioRequested(const QString& audioDeviceId);
 
 
@@ -74,13 +74,13 @@ private:
     ElaComboBox *resolutionComboBox;
     ElaComboBox *frameRateComboBox;
     ElaComboBox *formatComboBox;
-
-    
     // 音频控制组件
     ElaComboBox *audioDeviceComboBox;
+    ElaComboBox *sampleRateComboBox;
+    ElaComboBox *channelsComboBox;
+    ElaComboBox *sampleFormatComboBox;
     ElaText *currentAudioDeviceText;
 
-    
     // 设备状态管理
     bool m_cameraStarted{false};
     bool m_audioStarted{false};

@@ -66,9 +66,28 @@ void CentralTabWidget::initializeComponents() {
 
     // 初始化音频相关组件
     audioDeviceComboBox = new ElaComboBox();
+    sampleRateComboBox = new ElaComboBox();
+    channelsComboBox = new ElaComboBox();
+    sampleFormatComboBox = new ElaComboBox();
     currentAudioDeviceText = new ElaText(); // 添加这行代码
     currentAudioDeviceText->setText("当前音频设备: 未选择");
     currentAudioDeviceText->setTextPixelSize(12);
+    
+    // 初始化采样率选项
+    sampleRateComboBox->addItem("44.1 kHz", 44100);
+    sampleRateComboBox->addItem("48 kHz", 48000);
+    sampleRateComboBox->addItem("96 kHz", 96000);
+    
+    // 初始化声道数选项
+    channelsComboBox->addItem("1 (单声道)", 1);
+    channelsComboBox->addItem("2 (立体声)", 2);
+    
+    // 初始化采样格式选项
+    sampleFormatComboBox->addItem("8位", 8);
+    sampleFormatComboBox->addItem("16位", 16);
+    sampleFormatComboBox->addItem("24位", 24);
+    sampleFormatComboBox->addItem("32位", 32);
+    
     //初始化录制按钮
     startRecordBtn->setIsToggled(false);
     startRecordBtn->setText("开始录制");
@@ -167,12 +186,45 @@ void CentralTabWidget::createCombinedControls() {
     QHBoxLayout *audioDeviceLayout = new QHBoxLayout();
     audioDeviceLayout->setSpacing(10);
     ElaText *audioDeviceText = new ElaText();
-    audioDeviceText->setText("音频: ");
+    audioDeviceText->setText("音频设备: ");
     audioDeviceText->setTextPixelSize(12);
     audioDeviceText->setStyleSheet("font-family: 'Microsoft YaHei';");
     audioDeviceLayout->addWidget(audioDeviceText);
     audioDeviceLayout->addWidget(audioDeviceComboBox, 2);
     mainLayout->addLayout(audioDeviceLayout);
+
+    // 采样率选择行
+    QHBoxLayout *sampleRateLayout = new QHBoxLayout();
+    sampleRateLayout->setSpacing(10);
+    ElaText *sampleRateText = new ElaText();
+    sampleRateText->setText("采样率: ");
+    sampleRateText->setTextPixelSize(12);
+    sampleRateText->setStyleSheet("font-family: 'Microsoft YaHei';");
+    sampleRateLayout->addWidget(sampleRateText);
+    sampleRateLayout->addWidget(sampleRateComboBox, 2);
+    mainLayout->addLayout(sampleRateLayout);
+
+    // 声道数选择行
+    QHBoxLayout *channelsLayout = new QHBoxLayout();
+    channelsLayout->setSpacing(10);
+    ElaText *channelsText = new ElaText();
+    channelsText->setText("声道数: ");
+    channelsText->setTextPixelSize(12);
+    channelsText->setStyleSheet("font-family: 'Microsoft YaHei';");
+    channelsLayout->addWidget(channelsText);
+    channelsLayout->addWidget(channelsComboBox, 2);
+    mainLayout->addLayout(channelsLayout);
+
+    // 采样格式选择行
+    QHBoxLayout *sampleFormatLayout = new QHBoxLayout();
+    sampleFormatLayout->setSpacing(10);
+    ElaText *sampleFormatText = new ElaText();
+    sampleFormatText->setText("位深度: ");
+    sampleFormatText->setTextPixelSize(12);
+    sampleFormatText->setStyleSheet("font-family: 'Microsoft YaHei';");
+    sampleFormatLayout->addWidget(sampleFormatText);
+    sampleFormatLayout->addWidget(sampleFormatComboBox, 2);
+    mainLayout->addLayout(sampleFormatLayout);
 
     mainLayout->addSpacing(10);
 
@@ -226,7 +278,7 @@ void CentralTabWidget::onStartCameraClicked(bool checked)
             return;
         }
 
-        // 发射信号
+
         CameraConfig config;
         config.deviceName = deviceName;
         config.cameraId = cameraId;
@@ -510,7 +562,7 @@ void CentralTabWidget::onCameraSelectionChanged() {
 void CentralTabWidget::onCurrentAudioDeviceChanged(int index) {
     if (index < 0) return;
     QString deviceName = audioDeviceComboBox->itemText(index);
-    QString deviceId = audioDeviceComboBox->itemData(index).toString();
+    QString deviceId = audioDeviceComboBox->currentData().toString();
     LOG_INFO("Selected audio device: Name={}, ID={}", deviceName.toStdString(), deviceId.toStdString());
 
     if (deviceId.isEmpty()) {
@@ -518,7 +570,7 @@ void CentralTabWidget::onCurrentAudioDeviceChanged(int index) {
         currentAudioDeviceText->setStyleSheet("color: #E74C3C; font-weight: 500;");
         QTimer::singleShot(1000, [this]() {
             currentAudioDeviceText->setText("当前音频设备: 未选择");
-            currentAudioDeviceText->setStyleSheet("color: #666666;");
+            currentAudioDeviceText->setStyleSheet("font-family: 'Microsoft YaHei';");
         });
         return;
     }
@@ -527,42 +579,83 @@ void CentralTabWidget::onCurrentAudioDeviceChanged(int index) {
     currentAudioDeviceText->setText(QString("当前音频设备: %1").arg(deviceName));
     currentAudioDeviceText->setStyleSheet("color: #4A90E2; font-weight: 500;");
     QTimer::singleShot(500, [this]() {
-        currentAudioDeviceText->setStyleSheet("color: #666666;");
+        currentAudioDeviceText->setStyleSheet("font-family: 'Microsoft YaHei';");
     });
+
+    // 更新音频设备ID
+    m_currentAudioDeviceId = deviceId;
+
+    // 更新音频参数组合框，使用真实的设备参数
+    QList<AudioDeviceInfo> audioDevicesInfo = m_audioAdapter->getAudioInputDeviceInfo();
+    for (const AudioDeviceInfo& deviceInfo : audioDevicesInfo) {
+        if (deviceInfo.deviceId == deviceId) {
+            // 更新采样率组合框
+            sampleRateComboBox->clear();
+            for (int sampleRate : deviceInfo.sampleRates) {
+                QString sampleRateStr = QString("%1 Hz").arg(sampleRate);
+                sampleRateComboBox->addItem(sampleRateStr, sampleRate);
+            }
+
+            // 更新位深度组合框
+            sampleFormatComboBox->clear();
+            for (int bitDepth : deviceInfo.bitDepths) {
+                QString bitDepthStr = QString("%1位").arg(bitDepth);
+                sampleFormatComboBox->addItem(bitDepthStr, bitDepth);
+            }
+            break;
+        }
+    }
 
     LOG_INFO("Emitted audio device selected signal with ID: {}", deviceId.toStdString());
 }
-
 void CentralTabWidget::populateAudioComBoFromAdapter() {
     if (m_audioAdapter && audioDeviceComboBox) {
         try {
             // 清空现有选项
             audioDeviceComboBox->clear();
-            
-            // 获取音频输入设备列表
-            QStringList audioDevices = m_audioAdapter->getAudioInputDevices();
-            
-            if (audioDevices.isEmpty()) {
+
+            // 获取音频输入设备详细信息
+            QList<AudioDeviceInfo> audioDevicesInfo = m_audioAdapter->getAudioInputDeviceInfo();
+
+            if (audioDevicesInfo.isEmpty()) {
                 LOG_WARNING("No audio input devices found");
                 audioDeviceComboBox->addItem("无可用音频设备", "");
                 currentAudioDeviceText->setText("当前音频设备: 无可用设备");
                 currentAudioDeviceText->setStyleSheet("color: #95A5A6; font-weight: 500;");
             } else {
-                LOG_INFO("Found {} audio input devices", audioDevices.size());
-                
+                LOG_INFO("Found {} audio input devices", audioDevicesInfo.size());
+
                 // 添加设备到组合框
-                for (int i = 0; i < audioDevices.size(); ++i) {
-                    QString deviceName = audioDevices[i];
-                    // 由于AudioDetectorAdpter目前只提供了设备名称列表，我们暂时使用设备名称作为ID
-                    // 后续可以根据实际情况修改，使用设备ID
-                    audioDeviceComboBox->addItem(deviceName, deviceName);
-                    LOG_DEBUG("Added audio device: {}", deviceName.toStdString());
+                for (const AudioDeviceInfo& deviceInfo : audioDevicesInfo) {
+                    QString deviceName = deviceInfo.deviceName;
+                    QString deviceId = deviceInfo.deviceId;
+                    audioDeviceComboBox->addItem(deviceName, deviceId);
+                    LOG_DEBUG("Added audio device: Name={}, ID={}", deviceName.toStdString(), deviceId.toStdString());
                 }
-                
+
                 // 确保有选中项
                 if (audioDeviceComboBox->count() > 0) {
                     if (audioDeviceComboBox->currentIndex() < 0) {
                         audioDeviceComboBox->setCurrentIndex(0);
+                    }
+
+                    // 更新音频参数组合框，使用真实的设备参数
+                    if (!audioDevicesInfo.isEmpty()) {
+                        const AudioDeviceInfo& firstDeviceInfo = audioDevicesInfo[0];
+
+                        // 更新采样率组合框
+                        sampleRateComboBox->clear();
+                        for (int sampleRate : firstDeviceInfo.sampleRates) {
+                            QString sampleRateStr = QString("%1 Hz").arg(sampleRate);
+                            sampleRateComboBox->addItem(sampleRateStr, sampleRate);
+                        }
+
+                        // 更新位深度组合框
+                        sampleFormatComboBox->clear();
+                        for (int bitDepth : firstDeviceInfo.bitDepths) {
+                            QString bitDepthStr = QString("%1位").arg(bitDepth);
+                            sampleFormatComboBox->addItem(bitDepthStr, bitDepth);
+                        }
                     }
 
                     LOG_INFO("Auto-updated audio parameters for default selected device");
@@ -599,8 +692,37 @@ void CentralTabWidget::onStartAudioClicked(bool checked) {
             return;
         }
 
+        // 获取音频参数
+        int sampleRate = sampleRateComboBox->currentData().toInt();
+        int channels = channelsComboBox->currentData().toInt();
+        int bitDepth = sampleFormatComboBox->currentData().toInt();
+
+        // 创建音频参数结构体
+        AudioParameters params;
+        params.sampleRate = sampleRate;
+        params.channels = channels;
+        
+        // 根据位深度设置采样格式
+        switch (bitDepth) {
+        case 8:
+            params.sampleFormat = AudioSampleFormat::S8;
+            break;
+        case 16:
+            params.sampleFormat = AudioSampleFormat::S16;
+            break;
+        case 24:
+            params.sampleFormat = AudioSampleFormat::S32;
+            break;
+        case 32:
+            params.sampleFormat = AudioSampleFormat::FLOAT;
+            break;
+        default:
+            params.sampleFormat = AudioSampleFormat::S16;
+            break;
+        }
+
         // 发射信号
-        emit startAudioRequested(audioDeviceId);
+        emit startAudioRequested(audioDeviceId, params);
 
         // 更新状态管理
         m_audioStarted = true;

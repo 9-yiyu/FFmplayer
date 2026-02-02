@@ -18,6 +18,9 @@ public:
 
     // 获取音频输入设备列表
     QStringList getAudioInputDevices();
+    
+    // 获取音频设备详细信息
+    QList<AudioDeviceInfo> getAudioInputDeviceInfo();
 
 private:
     AudioinputDetector* m_detector; // 持有 AudioinputDetector 实例

@@ -151,3 +151,7 @@ void mainwindows::onFrameReady(const QImage &image) {
 void mainwindows::onstopCameraRequested(const QString& cameraId ){
     myFFmplayerManager->stopCamera(cameraId);
 }
+
+//void mainwindows::onStartAudioClicked(const AudioConfig &config) {
+//
+//}

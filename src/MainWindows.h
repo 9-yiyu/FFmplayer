@@ -13,6 +13,7 @@
 #include "ElaDockWidget.h"
 #include "Base/BaseStructures.h"
 #include "FFmplayer/FFmplayerManager.h"
+#include "Base/AudioBaseStructures.h"
 class mainwindows : public ElaWindow
 {
 public:
@@ -34,6 +35,7 @@ public:
 
     Q_SLOT void onShowCentralDockWidget();
     Q_SLOT void onstartCameraRequested(const CameraConfig& config);
+//    Q_SLOT void onStartAudioClicked(const AudioConfig& config);
     Q_SLOT void onFrameReady(const QImage& image);
     Q_SLOT void onstopCameraRequested(const QString& cameraId);
 
