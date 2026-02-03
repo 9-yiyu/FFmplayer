@@ -1,0 +1,14 @@
+//
+// Created by 30746 on 2026/2/2.
+//
+
+#ifndef FFMPLAYER_FFMPLAYERAUDIOPROCESSOR_H
+#define FFMPLAYER_FFMPLAYERAUDIOPROCESSOR_H
+
+
+class FFmplayerAudioProcessor {
+
+};
+
+
+#endif //FFMPLAYER_FFMPLAYERAUDIOPROCESSOR_H
