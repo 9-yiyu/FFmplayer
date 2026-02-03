@@ -4,9 +4,13 @@
 
 #ifndef FFMPLAYER_FFMPLAYERAUDIOPROCESSOR_H
 #define FFMPLAYER_FFMPLAYERAUDIOPROCESSOR_H
+#include <QObject>
 
-
-class FFmplayerAudioProcessor {
+class FFmplayerAudioProcessor:public QObject {
+    Q_OBJECT
+public:
+    FFmplayerAudioProcessor(QObject *parent = nullptr);
+    ~FFmplayerAudioProcessor();
 
 };
 

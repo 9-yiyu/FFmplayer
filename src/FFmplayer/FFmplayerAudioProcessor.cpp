@@ -3,3 +3,14 @@
 //
 
 #include "FFmplayerAudioProcessor.h"
+
+
+FFmplayerAudioProcessor::FFmplayerAudioProcessor(QObject *parent) : QObject(parent) {
+
+}
+
+FFmplayerAudioProcessor::~FFmplayerAudioProcessor() {
+
+}
+
+

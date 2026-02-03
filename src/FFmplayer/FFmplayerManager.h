@@ -6,7 +6,7 @@
 #define FFMPLAYER_FFMPLAYERMANAGER_H
 #include <QObject>
 #include"FFmplayerCameraParamManager.h"
-
+#include "FFmplayerAudioProcessor.h"
 #include"FFmplayerCameraProcessor.h"
 
 class FFmplayerManager: public QObject {
@@ -26,12 +26,9 @@ public:
     // 关闭摄像头
     bool stopCamera(const QString& cameraId);
 private:
-
-    // 创建处理器实例
     FFmplayerCameraProcessor* processor ;
-
-// 创建参数管理器
     FFmplayerCameraParamManager* paramMgr;
+    FFmplayerAudioProcessor* audioProcessor;
 
 };
 

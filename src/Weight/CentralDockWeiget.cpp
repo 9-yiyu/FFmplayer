@@ -298,20 +298,7 @@ void CentralTabWidget::onStartCameraClicked(bool checked)
 
         // 更新按钮文本
         startCameraBtn->setText("停止摄像头");
-        startCameraBtn->setStyleSheet(R"(
-            ElaToggleButton {
-                background-color: #E74C3C;
-                color: white;
-                border-radius: 6px;
-                padding: 0 16px;
-            }
-            ElaToggleButton:hover {
-                background-color: #C0392B;
-            }
-            ElaToggleButton:pressed {
-                background-color: #A93226;
-            }
-        )");
+
 
         // 延迟恢复默认样式
         QTimer::singleShot(1000, [this, deviceName]() {
@@ -333,20 +320,7 @@ void CentralTabWidget::onStartCameraClicked(bool checked)
 
             // 更新按钮文本
             startCameraBtn->setText("启动摄像头");
-            startCameraBtn->setStyleSheet(R"(
-                ElaToggleButton {
-                    background-color: #4A90E2;
-                    color: white;
-                    border-radius: 6px;
-                    padding: 0 16px;
-                }
-                ElaToggleButton:hover {
-                    background-color: #357ABD;
-                }
-                ElaToggleButton:pressed {
-                    background-color: #286090;
-                }
-            )");
+
 
             // 延迟恢复默认样式
             QTimer::singleShot(1000, [this]() {

@@ -10,7 +10,7 @@
 FFmplayerManager::FFmplayerManager() {
     paramMgr = new FFmplayerCameraParamManager(this);
     processor = new FFmplayerCameraProcessor(this);
-
+    audioProcessor=new FFmplayerAudioProcessor(this);
     
     initconnected();
 }
