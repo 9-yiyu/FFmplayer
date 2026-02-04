@@ -127,6 +127,8 @@ void mainwindows::initConnections() {
             this, &mainwindows::onFrameReady);
     connect(myCentralTabWidget, &CentralTabWidget::stopCameraRequested,
             this, &mainwindows::onstopCameraRequested);
+    connect(myCentralTabWidget,&CentralTabWidget::startAudioRequested,
+            this,&mainwindows::onstartAudioRequested);
 }
 
 void mainwindows::onstartCameraRequested(const CameraConfig& config) {
@@ -152,6 +154,6 @@ void mainwindows::onstopCameraRequested(const QString& cameraId ){
     myFFmplayerManager->stopCamera(cameraId);
 }
 
-//void mainwindows::onStartAudioClicked(const AudioConfig &config) {
-//
-//}
+void mainwindows::onstartAudioRequested(const QString& audioDeviceId, const AudioParameters& parameters) {
+    myFFmplayerManager->startAudio(audioDeviceId, parameters);
+}

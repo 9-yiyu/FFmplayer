@@ -58,3 +58,22 @@ bool FFmplayerManager::stopCamera(const QString& cameraId) {
         processor->stopCapture();
         return processor->closeCamera(cameraId);
 }
+
+void FFmplayerManager::startAudio(const QString &deviceId, const AudioParameters &config) {
+    int sampleRate = config.sampleRate;
+    int bitDepth = config.sampleFormat == AudioSampleFormat::S16 ? 16 : 8;
+    int channels = config.channels;
+    LOG_DEBUG("Audio Parameters - Sample Rate: {}, Bit Depth: {}, Channels: {}", sampleRate, bitDepth, channels);
+    if( audioProcessor->initialize(deviceId, sampleRate, bitDepth, channels))
+    {
+        audioProcessor->startAudio();
+    }else
+    {
+        LOG_ERROR("Failed to initialize audio device");
+    }
+
+}
+
+void FFmplayerManager::stopAudio() {
+
+}

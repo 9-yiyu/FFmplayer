@@ -4,10 +4,9 @@
 
 #ifndef FFMPLAYER_CENTRALDOCKWEIGET_H
 #define FFMPLAYER_CENTRALDOCKWEIGET_H
+
 #include <QWidget>
 #include <QTabWidget>
-#include <QVBoxLayout>
-#include <QWidget>
 #include <QVBoxLayout>
 #include "ElaTabWidget.h"
 #include "ElaPushButton.h"
@@ -26,7 +25,7 @@
 
 class CentralTabWidget : public ElaWidget
 {
-Q_OBJECT
+    Q_OBJECT
 
 public:
     explicit CentralTabWidget(QWidget *parent = nullptr);
@@ -38,35 +37,39 @@ Q_SIGNALS:
     void startAudioRequested(const QString& audioDeviceId, const AudioParameters& parameters);
     void stopAudioRequested(const QString& audioDeviceId);
 
-
 private:
     void initUI();
     void initConnections();
     void createCombinedControls();
     void initializeComponents();
-    void populateCameraComboFromAdapter();
-    void populateAudioComBoFromAdapter();
+
+    void populateCameraComboBoxFromAdapter();
+    void populateAudioComboBoxFromAdapter();
     void updateCameraParameters();
+    void updateAudioParameters(const QString& deviceId);
 
-
+    void updateCameraStatusText(const QString& text, const QString& color);
+    void updateAudioStatusText(const QString& text, const QString& color);
 
 private Q_SLOTS:
     void onStartCameraClicked(bool checked);
-    void onStartAudioClicked(bool checked);
+    void onStopCameraClicked(bool checked);
     void onCurrentCameraChanged(int index);
-    void onCameraSelectionChanged();
+    void onStartAudioClicked(bool checked);
+    void onStopAudioClicked(bool checked);
     void onCurrentAudioDeviceChanged(int index);
     void onStartRecordClicked(bool checked);
 
-
 private:
     QVBoxLayout *mainLayout;
+
     CameraDetectorAdapter *m_cameraAdapter;
     AudioDetectorAdpter *m_audioAdapter;
-    // 设备控制组件
+
     ElaToggleButton *startCameraBtn;
     ElaToggleButton *startAudioBtn;
     ElaToggleButton *startRecordBtn;
+
     ElaComboBox *cameraComboBox;
     ElaText *currentCameraText;
     ElaText *currentResolutionText;
@@ -74,19 +77,17 @@ private:
     ElaComboBox *resolutionComboBox;
     ElaComboBox *frameRateComboBox;
     ElaComboBox *formatComboBox;
-    // 音频控制组件
+
     ElaComboBox *audioDeviceComboBox;
     ElaComboBox *sampleRateComboBox;
     ElaComboBox *channelsComboBox;
     ElaComboBox *sampleFormatComboBox;
     ElaText *currentAudioDeviceText;
 
-    // 设备状态管理
     bool m_cameraStarted{false};
     bool m_audioStarted{false};
     QString m_currentCameraId;
     QString m_currentAudioDeviceId;
-
-
 };
-#endif //FFMPLAYER_CENTRALDOCKWEIGET_H
+
+#endif

@@ -5,12 +5,30 @@
 #include "FFmplayerAudioProcessor.h"
 
 
-FFmplayerAudioProcessor::FFmplayerAudioProcessor(QObject *parent) : QObject(parent) {
+FFmplayerAudioProcessor::FFmplayerAudioProcessor(QObject *parent) : QThread(parent) {
 
 }
 
+
+
 FFmplayerAudioProcessor::~FFmplayerAudioProcessor() {
 
+}
+
+bool FFmplayerAudioProcessor::initialize(const QString &deviceName, int sampleRate, int bitDepth, int channels) {
+    return false;
+}
+
+bool FFmplayerAudioProcessor::startAudio() {
+    return false;
+}
+
+void FFmplayerAudioProcessor::stopAudio() {
+
+}
+
+void FFmplayerAudioProcessor::run() {
+    QThread::run();
 }
 
 

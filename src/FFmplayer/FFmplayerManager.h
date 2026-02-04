@@ -8,6 +8,7 @@
 #include"FFmplayerCameraParamManager.h"
 #include "FFmplayerAudioProcessor.h"
 #include"FFmplayerCameraProcessor.h"
+#include"../Base/AudioBaseStructures.h"
 
 class FFmplayerManager: public QObject {
     Q_OBJECT
@@ -25,6 +26,10 @@ public:
     bool startCameraWithParams(const QString& logParams);
     // 关闭摄像头
     bool stopCamera(const QString& cameraId);
+    //启动麦克风
+    void startAudio(const QString& deviceId, const AudioParameters& config);
+    //停止麦克风
+    void stopAudio();
 private:
     FFmplayerCameraProcessor* processor ;
     FFmplayerCameraParamManager* paramMgr;
